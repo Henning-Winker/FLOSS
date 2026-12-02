@@ -36,6 +36,8 @@ navbar:
         href: articles/floss-01-reef-om.html
       - text: "FLOSS 8: growth morphs, seasonal length sampling and tuning"
         href: articles/floss-08-growth-morphs.html
+      - text: "From FLOSS to FLicc: CSV tables, FLR objects, age-length keys and raising"
+        href: articles/floss-09-floss-to-flicc.html
 
 articles:
 - title: Materials
