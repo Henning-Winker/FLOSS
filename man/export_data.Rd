@@ -26,7 +26,9 @@ export_data(
 iteration) and \code{"rds"} (one \code{floss_flr.rds} per iteration: a list by
 species of \code{\link[=as_flr]{as_flr()}} objects, i.e. FLQuants of catch, effort and length
 frequencies, FLIndices and the life-history FLPar, ready for JABBA3 and
-FLicc).}
+FLicc).
+\code{"flicc"} adds a \verb{flicc/} folder per iteration with FLicc inputs by species (\code{\link[=write_flicc]{write_flicc()}}: lengths in
+cm, annual, one species per folder; \code{a} in kg; ages; catch by gear).}
 
 \item{answer_key}{write the \code{answer_key} folder.}
 
