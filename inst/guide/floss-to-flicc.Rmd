@@ -207,7 +207,9 @@ The `.rds` file holds, for each species, the output of `as_flr()`:
 
 ```{r flr}
 f <- readRDS(file.path(csv, "floss_flr.rds"))[[sp]]
-f$lfd
+names(f$lfd)                                   # one FLQuant per gear
+sapply(f$lfd, function(q) dim(q)[1:2])         # length classes x years
+f$lfd$traps[as.character(seq(30, 38, 2)), as.character(2021:2025)]   # a corner of the traps grid
 lfd_b <- lfd_flicc(f$lfd, lhpar = f$lhpar, verbose = FALSE)
 c(lengths_same = isTRUE(all.equal(lapply(lfd_a, c), lapply(lfd_b[names(lfd_a)], c))),
   lifehistory_same = isTRUE(all.equal(c(lh_a), c(f$lhpar[dimnames(lh_a)$params]), tolerance = 1e-6)))
