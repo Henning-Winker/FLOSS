@@ -67,6 +67,8 @@ reef_oem <- function(...) {
 #'   species of [as_flr()] objects, i.e. FLQuants of catch, effort and length
 #'   frequencies, FLIndices and the life-history FLPar, ready for JABBA3 and
 #'   FLicc).
+#'   `"flicc"` adds a `flicc/` folder per iteration with FLicc inputs by species ([write_flicc()]: lengths in
+#'   cm, annual, one species per folder; `a` in kg; ages; catch by gear).
 #' @param answer_key write the `answer_key` folder.
 #' @param aggregate also write the aggregated tables (for teaching):
 #'   `catch_aggregate` (by fleet, all fleets, all species), `effort_aggregate`
@@ -110,6 +112,7 @@ export_data <- function(data, dir, give = c("data_lh", "data"),
         stop("format = 'xlsx' needs the 'writexl' package")
       writexl::write_xlsx(tabs, paste0(sub, ".xlsx"))
     }
+    if ("flicc" %in% format) write_flicc(data, file.path(sub, "flicc"), iter = i)
     if ("rds" %in% format) {
       dir.create(sub, showWarnings = FALSE)
       flr <- as_flr(data, iter = i, all = TRUE)

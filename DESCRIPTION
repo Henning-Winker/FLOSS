@@ -35,7 +35,8 @@ Suggests:
     shiny,
     shinydashboard,
     commonmark,
-    FLicc
+    FLicc,
+    LBSPR
 Additional_repositories: https://flr.r-universe.dev
 URL: https://henning-winker.github.io/FLOSS/, https://github.com/Henning-Winker/FLOSS
 BugReports: https://github.com/Henning-Winker/FLOSS/issues

@@ -1,0 +1,13 @@
+---
+title: "From FLOSS to FLicc: CSV tables, FLR objects, age-length keys and raising"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{From FLOSS to FLicc: CSV tables, FLR objects, age-length keys and raising}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, child = "../inst/guide/floss-to-flicc.Rmd"}
+```

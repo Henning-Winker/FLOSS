@@ -1,3 +1,14 @@
+# FLOSS (development): FLicc inputs
+
+* `flicc_inputs()`, `write_flicc()` and `export_data(format = "flicc")`: FLicc-ready inputs per species. Length
+  frequencies are annual (seasons summed) with gear and len in cm. Aged fish come by class, the life history has
+  FLicc names with `a` in kg and `L50`/`L95` from the OM ogive, and catch is by gear. This fixes the FLOSS to
+  FLicc conversion issues (len_mm, source, seasons, pooled species, survey, units).
+* `bio_alk()`: age-length samples as `FLPars` by year of `FLPar` age x len (unit = sex when sexed), the FLRef/FLCore
+  format read by `FLicc::alk_flicc()`.
+* `alk_sample_sex()`: age-length samples by sex from `om_sex()`, a list `F`, `M` of `FLPars`.
+* Article "From FLOSS to FLicc": CSV and FLR routes, age-length keys, raising options, sexed data and LBSPR inputs.
+
 # FLOSS 0.6.1
 
 * `amat_from_lm()`: age at 50% maturity from the length at maturity, inverting the growth curve. `species()` computes

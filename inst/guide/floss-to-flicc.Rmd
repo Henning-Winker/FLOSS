@@ -1,0 +1,280 @@
+```{r setup-f2f, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = TRUE, warning = FALSE,
+                      fig.width = 8, fig.height = 4.5, dpi = 110)
+suppressMessages({library(FLOSS); library(FLicc); library(ggplot2)})
+```
+
+This page moves simulated data from FLOSS to FLicc in two ways: as **CSV tables** (what trainees and colleagues
+exchange) and as **FLR objects** (`FLQuants`, `FLPar`, `FLPars`). It also covers age-length samples, raising
+length samples to the catch, sexed data and LBSPR inputs. Each step can be checked: the two routes must give the
+same FLicc inputs.
+
+The readers on the FLicc side are `lfd_flicc()`, `lhpar_flicc()`, `alk_flicc()`, `raise_lfd()` and
+`lbspr_flicc()`. The writers on the FLOSS side are `flicc_inputs()`, `write_flicc()` (also
+`export_data(format = "flicc")`), `bio_alk()` and `alk_sample_sex()`.
+
+# What went wrong before
+
+A colleague's test of the FLOSS export (`export_data()`, `R/export.R`) with FLicc found these problems. The
+table gives the cause in FLOSS and how it is handled now.
+
+| Issue | Cause in FLOSS | Now |
+|---|---|---|
+| Lengths in mm, FLicc expects cm | `lfd.csv` and `bio.csv` have `len_mm` (`lfd_cols`, `R/oem_sample.R`) | `lfd_flicc()` and `alk_flicc()` read `len_mm` and divide by 10. A length grid far above Linf stops with a message. `write_flicc()` writes `len` in cm. |
+| Gear column is `source`, not `gear`/`qname` | `lfd_cols` names the gear `source` (fleets and survey) | `gear`, `qname`, `fleet` and `source` are all read as the gear |
+| Seasons lost or duplicated in `reshape()` | `lfd.csv` has one row per season (`seasonal_lfd()`); `lfd_long_to_wide()` reshapes by length and year only | Extra columns (season, area, ...) are summed, with a message. `as_flr()` and `write_flicc()` sum seasons with `lfd_annual()` (`R/seasons.R`). |
+| Several species pooled | `lfd.csv` holds all species of the fishery | `lfd_flicc()` stops unless `species` selects one. `write_flicc()` writes one folder per species. |
+| Survey fitted as a fishing gear | `source = "survey"` is in the same table | It is reported; give it to `fiticc()` in `settings$surveys`, or use `drop = "survey"` |
+| Length units not checked | no check against Linf | `lfd_flicc(lhpar = )` compares the largest class with Linf |
+| `unit` used for the gear | FLicc uses `unit` only for sex (F, M, U) | A `unit` holding other labels stops, with a message |
+| Weight parameter `a` in g | `lhpars.csv` has `a` for grams (`lh_table()`); FLicc uses kg | `lhpar_flicc()` converts (a / 1000); `as_flr()` and `write_flicc()` already do |
+| Two maturity lengths | `lm_cm` (library) and `l50_cm`/`l95_cm` (ogive of the OM) | `l50_cm`/`l95_cm` are used; `lm_cm` only when they are missing |
+
+# Simulate and export
+
+Four reef species, three fleets (traps, gillnet, linefish) and a survey; one dataset.
+
+```{r sim}
+sim <- simulate_fishery(nsim = 2, iters = 1, seed = 1)
+d <- sim$data
+sp <- "Lutjanus bohar"
+out <- file.path(tempdir(), "floss_export")
+export_data(d, out, format = c("csv", "rds", "flicc"), answer_key = FALSE)
+list.files(file.path(out, "iter_01"))
+list.files(file.path(out, "iter_01", "flicc", "Lutjanus_bohar"))
+```
+
+The raw export keeps everything FLOSS samples: seasons, all species, lengths in mm.
+
+```{r raw}
+head(read.csv(file.path(out, "iter_01", "lfd.csv")), 3)
+head(read.csv(file.path(out, "iter_01", "bio.csv")), 3)
+```
+
+# Route A: CSV tables
+
+## The raw FLOSS export
+
+`lfd_flicc()` reads `lfd.csv` directly once a species is chosen. It reports every change it makes.
+
+```{r csv-raw}
+csv <- file.path(out, "iter_01")
+lh_a <- lhpar_flicc(file.path(csv, "lhpars.csv"), species = sp)
+lh_a
+lfd_a <- lfd_flicc(file.path(csv, "lfd.csv"), species = sp, lhpar = lh_a)
+```
+
+The checks stop on the common mistakes:
+
+```{r csv-checks, error = TRUE}
+lfd_flicc(file.path(csv, "lfd.csv"))                       # all species
+x <- read.csv(file.path(csv, "lfd.csv")); x <- x[x$species == sp, ]
+names(x)[names(x) == "len_mm"] <- "len"                     # mm labelled as cm
+lfd_flicc(x, lhpar = lh_a, verbose = FALSE)
+lfd_flicc(data.frame(len = 10:12, year = 2020, n = 5, unit = "traps"))   # unit = gear
+```
+
+## The FLicc-ready tables
+
+`write_flicc()` (or `export_data(format = "flicc")`) writes one folder per species. It contains lengths in cm
+summed over seasons, ages by gear, life history with FLicc names (`a` in kg) and catch by gear.
+
+```{r csv-flicc}
+ff <- file.path(csv, "flicc", "Lutjanus_bohar")
+head(read.csv(file.path(ff, "lfd.csv")), 3)
+read.csv(file.path(ff, "lhpar.csv"))
+lfd_a2 <- lfd_flicc(file.path(ff, "lfd.csv"), verbose = FALSE)
+all.equal(lapply(lfd_a, c), lapply(lfd_a2[names(lfd_a)], c))
+```
+
+# Route B: FLR objects
+
+`as_flr()` (in the `rds` export) and `flicc_inputs(flr = TRUE)` give `FLQuants` by gear (len x year, cm,
+annual), the life history as an `FLPar` and the catch as `FLQuants`. `lfd_flicc()` checks them and aligns the
+length classes across gears.
+
+```{r flr}
+f <- readRDS(file.path(csv, "floss_flr.rds"))[[sp]]
+f
+lfd_b <- lfd_flicc(f$lfd, lhpar = f$lhpar)
+fi <- flicc_inputs(d, sp, flr = TRUE)
+names(fi)
+```
+
+The two routes give the same inputs:
+
+```{r same}
+c(lfd = isTRUE(all.equal(lapply(lfd_a, c), lapply(lfd_b[names(lfd_a)], c))),
+  lhpar = isTRUE(all.equal(c(lh_a), c(f$lhpar[dimnames(lh_a)$params]), tolerance = 1e-6)))
+```
+
+# Fit FLicc
+
+The three fleets are fitted jointly, each with its own selectivity. The catch by gear weights them. The survey
+enters as an index of the length structure: it has no catch and is not part of F.
+
+```{r fit}
+gears <- c("traps", "gillnet", "linefish")
+sel <- c(traps = "dsnormal", gillnet = "normal", linefish = "logistic")
+yrs <- as.character(2021:2025)
+lfd5 <- FLQuants(lapply(lfd_a[gears], function(q) q[, yrs]))
+cat5 <- FLQuants(lapply(fi$catch[gears], function(q) q[, yrs]))
+set <- list(CVL = 0.1, obs_model = "mn")
+fit_a <- fiticc(lfd5, stocklen(lfd5, lh_a), sel_fun = unname(sel), catch_by_gear = cat5, settings = set,
+                verbose = FALSE)
+plot_spr(fit_a, ci = TRUE)
+```
+
+# Age-length samples
+
+FLR stores age-length samples as one `FLPar` of counts with dimensions age x len per year, collected in an
+`FLPars` named by year. This is the format of FLRef (`alk.sample()`, `iALK()`) and FLCore. Sexes go into
+`unit` (F, M, U), or a list named by sex holds one `FLPars` per sex. `alk_flicc()` reads all of these, plus
+the per-fish table of FLOSS (`bio.csv`) and the `alk.csv` written by `write_flicc()`:
+
+```{r alk}
+k_bio <- alk_flicc(file.path(csv, "bio.csv"), gears = "linefish", species = sp)   # per fish, len_mm
+k_csv <- alk_flicc(file.path(ff, "alk.csv"), gears = "linefish")                  # counts by class, cm
+k_flp <- alk_flicc(bio_alk(d, sp, source = "linefish"), gears = "linefish")       # FLPars by year
+sapply(list(bio.csv = k_bio, alk.csv = k_csv, FLPars = k_flp), function(k) c(years = length(k),
+  fish = sum(sapply(k, function(z) sum(z$data$n)))))
+key <- bio_alk(d, sp, source = "linefish")[[1]]          # first year
+dim(key); key[3:6, as.character(seq(40, 50, 2))]
+```
+
+`bio.csv` keeps each fish's length to the mm. The other two use the length classes of the samples. Unaged fish
+(`age = NA`) are dropped.
+
+The keys go into `fiticc(alk = )` to estimate growth jointly with the length compositions. Here Linf and k are
+estimated with a vague prior on t0 (see the FLicc guide):
+
+```{r alk-fit}
+k5 <- k_csv[sapply(k_csv, `[[`, "year") %in% as.numeric(yrs)]
+fit_g <- fiticc(lfd5, stocklen(lfd5, lh_a), sel_fun = unname(sel), catch_by_gear = cat5, settings = set,
+                alk = k5, verbose = FALSE)
+rbind(true = c(linf = c(lh_a["linf"]), k = c(lh_a["k"])),
+      estimated = unlist(fit_g$growth[c("linf", "k")]))
+```
+
+# Raising length samples to the catch
+
+FLOSS samples a fixed number of fish per gear and season (`oem$lfd`). A sample therefore represents its gear's
+length *composition*, not its catch *numbers*. Three ways to use the samples:
+
+1. **Not raised, by gear (default).** Each gear's sample is fitted as a composition with its own selectivity.
+   `catch_by_gear` gives the catch shares. The sample size enters the multinomial as is.
+2. **Raised, by gear.** `raise_lfd()` scales each gear-year sample to catch numbers: \(N(L) = n(L)\,C/\sum
+   n(L)W(L)\). The shape of each composition does not change, so the multi-gear fit is the same once the totals
+   are set back to an effective sample size with `lfdess()`. Raising matters when samples taken in different
+   strata (seasons, markets, ports) are combined.
+3. **Raised and pooled.** `combine_lfd()` raises each gear and adds them into one fleet composition (one
+   selectivity). This is useful for teaching the shape of the total catch, or when catch shares by gear are
+   uncertain. The pooled selectivity mixes the gears.
+
+```{r raise}
+lfd_r <- raise_lfd(lfd5, cat5, lh_a)
+head(attr(lfd_r, "raising"), 4)
+ess <- sapply(lfd5, function(q) mean(apply(q, 2, sum)))      # sample sizes by gear
+lfd_re <- lfdess(lfd_r, ess.g = ess)
+lfd_p <- combine_lfd(lfd5, catch_by_gear = cat5, lhpar = lh_a, ess.n = 500)
+fit_r <- fiticc(lfd_re, stocklen(lfd_re, lh_a), sel_fun = unname(sel), catch_by_gear = cat5, settings = set,
+                verbose = FALSE)
+fit_p <- fiticc(lfd_p, stocklen(lfd_p, lh_a), sel_fun = "dsnormal", catch_by_gear = 1, settings = set,
+                verbose = FALSE)
+spr <- function(fit, nm) data.frame(option = nm, spr_ci_flicc(fit)[, c("year", "spr", "lwr", "upr")])
+tab <- rbind(spr(fit_a, "1 not raised, by gear"), spr(fit_r, "2 raised, by gear (lfdess)"),
+             spr(fit_p, "3 raised and pooled"))
+tab[tab$year == max(tab$year), ]
+ggplot(tab, aes(as.numeric(year), spr, colour = option, linetype = option)) +
+  geom_ribbon(aes(ymin = lwr, ymax = upr, fill = option), alpha = 0.12, colour = NA) +
+  geom_line(linewidth = 0.9) + scale_linetype_manual(values = c(1, 2, 1)) +
+  scale_colour_manual(values = c("#0072B2", "#E69F00", "grey30")) +
+  scale_fill_manual(values = c("#0072B2", "#E69F00", "grey30")) +
+  labs(x = "Year", y = "SPR (option 2, dashed, lies on option 1)", colour = NULL, fill = NULL, linetype = NULL) +
+  theme_bw() + theme(legend.position = "bottom")
+```
+
+```{r raise-plot, fig.height = 3.5}
+pl <- rbind(data.frame(as.data.frame(lfd5$traps[, "2025"]), what = "traps sample"),
+            data.frame(as.data.frame(lfd_r$traps[, "2025"]), what = "traps raised (catch numbers)"),
+            data.frame(as.data.frame(lfd_p[[1]][, "2025"]), what = "all gears pooled (ESS 500)"))
+pl$what <- factor(pl$what, unique(pl$what))
+ggplot(pl, aes(as.numeric(as.character(len)), data)) + geom_col(width = 1.8, fill = "grey40") +
+  facet_wrap(~what, scales = "free_y") + labs(x = "Length (cm)", y = NULL) + theme_bw()
+```
+
+Options 1 and 2 agree: raising by gear changes only the totals, and `lfdess()` sets them back. Option 3 is a
+different model, with one selectivity for the mixture of gears.
+
+# Sexed data
+
+The sex-structured operating model of FLOSS (`om_sex()`, see *A sex-structured operating model*) gives length
+samples with sex in `unit` (`lfd_sex()`). It also gives age-length samples by sex (`alk_sample_sex()`: a list
+`F`, `M` of `FLPars`). FLicc reads both directly.
+
+```{r sex}
+lh <- lh_sex(list(linf = 60, k = 0.15, t0 = -0.3, a = 1e-5, b = 3, L50 = 35, M = 0.3),
+             linf = 45, k = 0.25, L50 = 28)
+selx <- list(Trawl = selectivity("dnormal", Lpeak = 34, sd_left = 6, sd_right = 20))
+stk <- stock_sex(lh, selx, tmax = 20, years = 2001:2025)
+sr <- sr_sex(stk, s = 0.7, R0 = 1e6)
+om <- om_sex(stk, sr, fapic = fapic_fudc(2001:2025, 1, fref = refpts_sex(stk, sr)["Fmsy"], sigmaF = 0.1))
+lfd_x <- FLQuants(Trawl = lfd_sex(om, "Trawl", n = 400, years = 2021:2025),
+                  Survey = lfd_sex(om, survey_sel = selectivity("logistic", L50 = 12, L95 = 16), n = 250,
+                                   sexed = TRUE, years = 2021:2025))
+lfd_xs <- lfd_flicc(lfd_x)
+alk_x <- alk_sample_sex(om, "Trawl", n = 200, years = 2021:2025)
+names(alk_x); names(alk_x$F); dim(alk_x$F[[1]])
+k_x <- alk_flicc(alk_x, gears = "Trawl")
+table(k_x[[1]]$data$sex)
+```
+
+The same data as one long CSV, with a `sex` column, gives the same `FLQuants`:
+
+```{r sex-csv}
+long <- do.call(rbind, lapply(names(lfd_x), function(g) { z <- as.data.frame(lfd_x[[g]])
+  data.frame(gear = g, year = z$year, len = as.numeric(as.character(z$len)), sex = z$unit, n = z$data) }))
+head(long, 3)
+lfd_xc <- lfd_flicc(long, verbose = FALSE)
+all.equal(lapply(lfd_xs, c), lapply(lfd_xc, c))
+```
+
+# LBSPR inputs
+
+LBSPR is a special case of FLicc: one gear, logistic selectivity, each year fitted separately.
+`lbspr_flicc()` converts an `LB_pars` and an `LB_lengths` object into FLicc inputs and settings.
+
+```{r lbspr, eval = requireNamespace("LBSPR", quietly = TRUE)}
+suppressMessages(library(LBSPR))
+pars <- new("LB_pars", verbose = FALSE)
+pars@Linf <- 100; pars@L50 <- 66; pars@L95 <- 70; pars@MK <- 1.5; pars@L_units <- "mm"
+pars@BinWidth <- 5; pars@BinMin <- 0; pars@BinMax <- 130; pars@Walpha <- 0.001; pars@Wbeta <- 3
+len <- new("LB_lengths", LB_pars = pars, file = system.file("LFreq_MultiYrHead.csv", package = "LBSPR"),
+           dataType = "freq", header = TRUE, verbose = FALSE)
+x <- lbspr_flicc(pars, len, M = 0.3)
+x$lhpar; x$settings
+fit_lb <- fiticc(x$lfd, stocklen(x$lfd, x$lhpar, m_model = "constant"), sel_fun = x$sel_fun, catch_by_gear = 1,
+                 settings = x$settings, by_year = TRUE, verbose = FALSE)
+lb <- LBSPRfit(pars, len, verbose = FALSE)
+data.frame(year = len@Years, SPR_FLicc = round(spr_ci_flicc(fit_lb)$spr, 3), SPR_LBSPR = round(lb@SPR, 3))
+```
+
+Points to note:
+
+- **Length classes.** LBSPR stores mid-points (`LMids`) and FLicc uses lower bounds, so `lbspr_flicc()` shifts
+  the classes down by half a class width. The counts are the same as in FLicc's `data(lbspr_test)`.
+- **M and k.** LBSPR identifies only M/K, while FLicc needs both. SPR depends only on the ratio.
+- **The SPR difference.** The remaining difference (about 0.03 here) comes from an inconsistency in LBSPR's
+  code: class start and class centre are used in different places. FLicc uses lower bounds throughout. With
+  that fixed in LBSPR, the two should match.
+
+# Files written by `write_flicc()`
+
+```
+<dir>/iter_01/flicc/<Species_name>/
+  lfd.csv     gear, year, len (lower class limit, cm), n      annual (seasons summed)
+  alk.csv     gear, year, age, len (cm), n                    aged fish by class
+  lhpar.csv   linf, k, t0, M, L50, L95, a (kg), b             FLicc names
+  catch.csv   gear, year, catch_t                             catch_by_gear, raising
+  README.txt  the three lines that read them into FLicc
+```
