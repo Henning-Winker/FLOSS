@@ -40,7 +40,25 @@ guides <- list(
        about = c("Mahsena emperor, traps and linefish: life history with FLife, gear selectivity at length,",
                  "reference points, fudc() F history and catch by gear with FLRef, FLasher projection, two-stage",
                  "length samples; then a sex-structured population with a trawl fishery and a survey (data(dimorph_om))."),
-       needs = "FLOSS, FLife, FLRef, FLBRP, FLasher; FLicc for the plots and the assessment."))
+       needs = "FLOSS, FLife, FLRef, FLBRP, FLasher; FLicc for the plots and the assessment."),
+  list(src = "inst/guide/reef-om.Rmd", out = "inst/guide/FLOSS_reef_om.R",
+       title = "FLOSS: a reef operating model from saved specs, as an R script",
+       about = c("Rebuilds the multi-gear reef operating model (traps, gillnet, linefish; four species) from the",
+                 "species and fishery specs shipped with FLOSS."),
+       needs = "FLOSS and its FLR dependencies."),
+  list(src = "inst/guide/growth-morphs.Rmd", out = "inst/guide/FLOSS_growth_morphs.R",
+       title = "FLOSS growth morphs, seasonal length sampling and tuning, as an R script",
+       about = c("An operating model with growth morphs (growth-type groups) for simulation tests of length-based",
+                 "methods: length-selective mortality within cohorts, seasonal length samples and age-length keys",
+                 "from the morphs in each fleet's catch, the SPR of the morph equilibrium, and tuning to a target",
+                 "exploitation history."),
+       needs = "FLOSS and its FLR dependencies; FLicc for the assessments."),
+  list(src = "inst/guide/floss-to-flicc.Rmd", out = "inst/guide/FLOSS_to_FLicc.R", keep_setup = TRUE,
+       title = "From FLOSS to FLicc: CSV tables, FLR objects, age-length keys and raising, as an R script",
+       about = c("Takes data simulated with FLOSS into FLicc, step by step: export to CSV and FLR objects, length",
+                 "frequencies, aged fish and life history, the same inputs through FLR (FLQuants, FLPar, FLPars),",
+                 "a multi-gear FLicc fit, age-length keys, raising samples to the catch, sexed data and LBSPR inputs."),
+       needs = "FLOSS and FLicc with their FLR dependencies; ggplot2; LBSPR for the last step."))
 
 for (g in guides) {
   tmp <- tempfile(fileext = ".R")
@@ -49,7 +67,7 @@ for (g in guides) {
   # drop the styling chunk and the knitr set-up chunk (not needed in a script)
   body <- body[!grepl("^## \\.(info|flag|predict)", body)]
   i <- grep("^## ----setup", body)
-  if (length(i)) {
+  if (length(i) && !isTRUE(g$keep_setup)) {
     j <- i + which(body[(i + 1):length(body)] == "")[1]
     body <- body[-(i:j)]
   }
