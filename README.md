@@ -87,10 +87,20 @@ FLOSS::floss_guide("all", dir = "guides", render = TRUE)   # copy and render all
 ```
 
 The guide sources live in `inst/guide/` (always installed); the vignettes in
-`vignettes/` include them. Fully commented R-script versions, as in JABBA3:
-[`inst/guide/FLOSS_user_guide.R`](inst/guide/FLOSS_user_guide.R) and
-[`inst/guide/FLOSS_teaching.R`](inst/guide/FLOSS_teaching.R)
-(`file.edit(system.file("guide", "FLOSS_user_guide.R", package = "FLOSS"))`).
+`vignettes/` include them. Fully commented R-script versions, as in JABBA3
+(`file.edit(system.file("guide", "FLOSS_user_guide.R", package = "FLOSS"))`):
+
+| Guide | R script |
+|---|---|
+| User guide | [`FLOSS_user_guide.R`](inst/guide/FLOSS_user_guide.R) |
+| Teaching scenarios | [`FLOSS_teaching.R`](inst/guide/FLOSS_teaching.R) |
+| Summed effort and nominal CPUE | [`FLOSS_cpue_aggregation.R`](inst/guide/FLOSS_cpue_aggregation.R) |
+| Methods and equations | [`FLOSS_methods.R`](inst/guide/FLOSS_methods.R) |
+| Sex-structured operating model | [`FLOSS_sex_structured.R`](inst/guide/FLOSS_sex_structured.R) |
+| Operating model with FLife and FLRef | [`FLOSS_om_flife_flref.R`](inst/guide/FLOSS_om_flife_flref.R) |
+| Reef operating model from saved specs | [`FLOSS_reef_om.R`](inst/guide/FLOSS_reef_om.R) |
+| Growth morphs, seasonal sampling and tuning | [`FLOSS_growth_morphs.R`](inst/guide/FLOSS_growth_morphs.R) |
+| From FLOSS to FLicc | [`FLOSS_to_FLicc.R`](inst/guide/FLOSS_to_FLicc.R) |
 
 ## Quick start
 

@@ -67,12 +67,12 @@ plot_effort(fy, nsim = 50)
 #' example, two fleets with 1% annual effort creep in the second:
 #' 
 ## ----1-fishery-3, eval = FALSE------------------------------------------------
-## my_fy <- fishery(
-##   fleets = c("handline", "net"), years = 1980:2025,
-##   trends = list(handline = effort_trend(fhi = 1.5, flo = 1, breaks = c(0.5, 0.8)),
-##                 net      = effort_trend(fhi = 0.8, flo = 1.2, breaks = c(0.3, 0.6))),
-##   sigmaE = 0.15, creep = c(handline = 0, net = 0.01))
-## write_spec(my_fy, "my_fishery.yaml")
+# my_fy <- fishery(
+#   fleets = c("handline", "net"), years = 1980:2025,
+#   trends = list(handline = effort_trend(fhi = 1.5, flo = 1, breaks = c(0.5, 0.8)),
+#                 net      = effort_trend(fhi = 0.8, flo = 1.2, breaks = c(0.3, 0.6))),
+#   sigmaE = 0.15, creep = c(handline = 0, net = 0.01))
+# write_spec(my_fy, "my_fishery.yaml")
 
 #' 
 #' # 2 Species
@@ -143,7 +143,7 @@ oem
 #' 
 #' NOTE:
 #' **Why sampling settings matter.** The same stock looks different through
-#' different sampling: few clusters make length samples erratic, autocorrelated
+#' different sampling: few sampled trips make length samples erratic, autocorrelated
 #' CPUE errors make trends look more certain than they are, and the years
 #' sampled decide whether a change in the stock is visible at all.
 #' 
@@ -155,7 +155,7 @@ oem
 #'   \eqn{\epsilon_y = \rho\,\epsilon_{y-1} + \sqrt{1-\rho^2}\,\delta_y}. The
 #'   linefish fleet uses \eqn{\rho = 0.6}.
 #' * **Two-stage length sampling** (`lfd_ess_age`, `lfd_ess_len`), the FLRef
-#'   protocol of `FLRef::lfd.sim()`: clusters (trips, hauls) are drawn from the
+#'   protocol of `FLRef::lfd.sim()`: sampled trips (or hauls) are drawn from the
 #'   fleet's catch-at-age, then fish are measured through the gear's length
 #'   key. The effective sample size lies between the two.
 #' * **Ageing scheme** of the biological samples (`bio_age_scheme`): a random
@@ -425,13 +425,13 @@ f
 
 #' 
 ## ----flr-objects-for-jabba3-2, eval = FALSE-----------------------------------
-## # production model (JABBA3): catch by fleet, all indices, effort as auxiliary data
-## jb <- JABBA3::jb3_data(f$catch, f$indices, stock = "bohar", auxiliary = f$effort)
-## # length-based (FLicc): length frequencies by gear and life history
-## stk <- FLicc::stocklen(f$lfd[c("gillnet", "linefish")], f$lhpar)
-## fit <- FLicc::fiticc(f$lfd[c("gillnet", "linefish")], stk,
-##                      catch_by_gear = f$catch_by_gear[c("gillnet", "linefish")] /
-##                        sum(f$catch_by_gear[c("gillnet", "linefish")]))
+# # production model (JABBA3): catch by fleet, all indices, effort as auxiliary data
+# jb <- JABBA3::jb3_data(f$catch, f$indices, stock = "bohar", auxiliary = f$effort)
+# # length-based (FLicc): length frequencies by gear and life history
+# stk <- FLicc::stocklen(f$lfd[c("gillnet", "linefish")], f$lhpar)
+# fit <- FLicc::fiticc(f$lfd[c("gillnet", "linefish")], stk,
+#                      catch_by_gear = f$catch_by_gear[c("gillnet", "linefish")] /
+#                        sum(f$catch_by_gear[c("gillnet", "linefish")]))
 
 #' 
 #' # 9 Treatments: one change, same random numbers
@@ -455,9 +455,9 @@ plot_treatment(tr)
 #' step:
 #' 
 ## ----10-everything-in-one, eval = FALSE---------------------------------------
-## sim <- simulate_fishery(ids, fishery = load_fishery(), oem = reef_oem(),
-##                         nsim = 100, iters = 1:10)
-## export_data(sim$data, "reef_course", format = c("csv", "xlsx"), zip = TRUE)
+# sim <- simulate_fishery(ids, fishery = load_fishery(), oem = reef_oem(),
+#                         nsim = 100, iters = 1:10)
+# export_data(sim$data, "reef_course", format = c("csv", "xlsx"), zip = TRUE)
 
 #' 
 #' # 11 A teaching scenario: effort creep
