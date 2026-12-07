@@ -401,9 +401,7 @@ gear_for <- function(om, oem, fleet, sel) {
 
 # selectivity-at-age (ages 0:tmax) of a selectivity spec for the OM species
 sel_a_for <- function(om, sel) {
-  c(FLRef::sel_la(species_lhpar(om$species), amin = 0, amax = om$species$lh$tmax,
-                  type = sel$type, L50 = sel$L50, L95 = sel$L95, Lpeak = sel$Lpeak,
-                  sd = sel$sd, sd_left = sel$sd_left, sd_right = sel$sd_right)$sel_a)
+  c(sel_la_spec(om$species, sel)$sel_a)
 }
 
 year_window <- function(stk, yrs) {

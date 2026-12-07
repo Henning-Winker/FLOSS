@@ -83,9 +83,7 @@ plot_eq_selectivity <- function(sp, sels, fmax = 10) {
   lhpar <- species_lhpar(sp)
   curves <- do.call(rbind, lapply(names(sels), function(n) {
     z <- sels[[n]]
-    sa <- FLRef::sel_la(lhpar, amin = 0, amax = sp$lh$tmax, type = z$type,
-                        L50 = z$L50, L95 = z$L95, Lpeak = z$Lpeak, sd = z$sd,
-                        sd_left = z$sd_left, sd_right = z$sd_right)$sel_a
+    sa <- sel_la_spec(sp, z, lhpar)$sel_a
     b <- base
     landings.sel(b)[] <- c(sa)              # same stock, new selectivity
     discards.sel(b)[] <- 0
