@@ -12,20 +12,49 @@ species_lhpar <- function(sp) {
                      tmax = lh$tmax))
 }
 
+#' CV of length-at-age of a species
+#'
+#' `lh$cvl` of the species spec when given, else `0.1` (the default
+#' `lfd_cv` of [oem_settings()] and `cv` of [gtg_settings()]).
+#' @param sp a [species()].
+#' @return numeric.
+#' @export
+species_cvl <- function(sp) sp$lh$cvl %||% 0.1
+
+#' Selectivity-at-length and -at-age of one selectivity spec
+#'
+#' Calls [FLRef::sel_la()] over ages `0:tmax` with length-at-age at
+#' mid-year (`timing = 0.5`, length at age + 0.5) integrated over the CV of
+#' length-at-age. This is the selectivity-at-age of the gears that simulate
+#' the length samples ([FLRef::build_gear()], ALK at `timing = 0.5`), so that
+#' the fishing mortality of the age-based OM and its length samples come from
+#' the same selectivity. Needs FLRef >= 1.14.1 (earlier versions evaluated
+#' length at age - 0.5, one year of growth behind the length samples).
+#' @param sp a [species()].
+#' @param sel a selectivity spec (an element of `sp$sel`, see [selectivity()]).
+#' @param lhpar optional `FLPar` from [species_lhpar()].
+#' @param cv CV of length-at-age; default [species_cvl()]. `0` evaluates
+#'   selectivity at the mean length-at-age.
+#' @param timing fraction of the year of the length-at-age; default `0.5`.
+#' @return a `sel_la()` result (`sel_len`, `sel_a`, `len_bins`).
+#' @export
+sel_la_spec <- function(sp, sel, lhpar = species_lhpar(sp), cv = species_cvl(sp),
+                        timing = 0.5) {
+  FLRef::sel_la(lhpar, amin = 0, amax = sp$lh$tmax, type = sel$type,
+                L50 = sel$L50, L95 = sel$L95, Lpeak = sel$Lpeak, sd = sel$sd,
+                sd_left = sel$sd_left, sd_right = sel$sd_right,
+                timing = timing, cv = if (cv > 0) cv else NULL)
+}
+
 #' Selectivity-at-length and -at-age by fleet
 #'
-#' Wraps [FLRef::sel_la()] for every fleet of the species, over ages
-#' `0:tmax`.
+#' [sel_la_spec()] for every fleet of the species, over ages `0:tmax`.
 #' @param sp a [species()].
 #' @param lhpar optional `FLPar` from [species_lhpar()].
 #' @return named list (one per fleet) of `sel_la()` results.
 #' @export
 species_sel <- function(sp, lhpar = species_lhpar(sp)) {
-  lapply(sp$sel, function(z) {
-    FLRef::sel_la(lhpar, amin = 0, amax = sp$lh$tmax, type = z$type,
-                  L50 = z$L50, L95 = z$L95, Lpeak = z$Lpeak, sd = z$sd,
-                  sd_left = z$sd_left, sd_right = z$sd_right)
-  })
+  lapply(sp$sel, function(z) sel_la_spec(sp, z, lhpar))
 }
 
 #' Equilibrium calibrated to a target MSY
@@ -156,10 +185,7 @@ build_om <- function(sp, fishery, nsim = 100, effort = NULL, sigmaQ = 0,
     s_a <- c(sels[[f]]$sel_a)
     sa_y <- matrix(s_a, length(ages), length(yrs))
     for (sc in Filter(function(z) identical(z$fleet, f), treatment$selectivity)) {
-      new <- FLRef::sel_la(lhpar, amin = 0, amax = sp$lh$tmax, type = sc$sel$type,
-                           L50 = sc$sel$L50, L95 = sc$sel$L95, Lpeak = sc$sel$Lpeak,
-                           sd = sc$sel$sd, sd_left = sc$sel$sd_left,
-                           sd_right = sc$sel$sd_right)
+      new <- sel_la_spec(sp, sc$sel, lhpar)
       sa_y[, yrs >= sc$from] <- c(new$sel_a)
     }
     flq(rep(c(fapic[[f]]), each = length(ages)) * c(sa_y), age = ages,
