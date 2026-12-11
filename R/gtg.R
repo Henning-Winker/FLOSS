@@ -42,6 +42,13 @@ sel_len_spec <- function(s, L, Lmax) {
 }
 
 # morph structure: lengths, weights, maturity and selectivity at age by morph (morph x age matrices)
+# natural mortality as a morph x age matrix: a scalar, or a vector by age (same for all morphs)
+gtg_M_matrix <- function(M, ng, ages) {
+  M <- as.numeric(M)
+  if (!length(M) %in% c(1, length(ages))) stop("M must be a scalar or a vector by age (", length(ages), " ages)")
+  matrix(M, ng, length(ages), byrow = TRUE)
+}
+
 gtg_setup <- function(sp, fleets, gtg, wscale = 1) {
   lh <- sp$lh
   ages <- 0:lh$tmax
@@ -58,7 +65,8 @@ gtg_setup <- function(sp, fleets, gtg, wscale = 1) {
   nsub <- gtg$nsub; tsub <- (seq_len(nsub) - 0.5) / nsub    # sub-annual steps (middle of each)
   L_sub <- array(vapply(tsub, function(t) len(ages + t), L_beg), c(dim(L_beg), nsub))
   sel_sub <- lapply(sp$sel[fleets], function(s) array(sel_len_spec(s, L_sub, Lmax), dim(L_sub)))
-  list(ages = ages, recP = recP, linf_g = linf_g, len = len, M = lh$M, cv_res = gtg$cv_res,
+  list(ages = ages, recP = recP, linf_g = linf_g, len = len, cv_res = gtg$cv_res,
+       M = gtg_M_matrix(lh$M, length(recP), ages),     # morph x age (M may vary by age)
        L50 = L50, L95 = L95, fleets = fleets,
        w_beg = wscale * lh$a * L_beg^lh$b, w_mid = wscale * lh$a * L_mid^lh$b,
        w_sub = wscale * lh$a * L_sub^lh$b, nsub = nsub, tsub = tsub, L_sub = L_sub,
@@ -123,7 +131,7 @@ gtg_aggregate <- function(G, Fy, tr = gtg_track(G, Fy), keep_sub = FALSE) {
   l <- tr$l; Z <- tr$Z; fl <- colnames(Fy); ny <- nrow(Fy)
   N <- apply(l, c(2, 3), sum)
   surv <- apply(l * exp(-Z), c(2, 3), sum)
-  Feff <- pmax(-log(surv / N) - G$M, 0)
+  Feff <- pmax(-log(surv / N) - G$M[1, ], 0)
   wb <- array(G$w_beg, dim(l)); mb <- array(G$mat_beg, dim(l))
   wt <- apply(l * wb, c(2, 3), sum) / N
   mat <- apply(l * wb * mb, c(2, 3), sum) / apply(l * wb, c(2, 3), sum)
@@ -189,7 +197,7 @@ gtg_eq <- function(G, Ff) {
   cs <- gtg_catch_sub(G, l, Ff)
   ypr <- sum(vapply(cs, function(x) sum(x * G$w_sub), 0))
   N <- colSums(l); surv <- colSums(l * exp(-Z))
-  list(phi = sum(l * G$w_beg * G$mat_beg), ypr = ypr, Feff = pmax(-log(surv / N) - G$M, 0))
+  list(phi = sum(l * G$w_beg * G$mat_beg), ypr = ypr, Feff = pmax(-log(surv / N) - G$M[1, ], 0))
 }
 
 # reference points of the growth-morph equilibrium for a fleet F pattern p (apical F by fleet), with the OM's

@@ -27,7 +27,8 @@ gtg_setup_sex1 <- function(l, sel, relq, ages, gtg, female, mx) {
   sel_sub <- lapply(sel_fun, function(fn) array(fn(L_sub), dim(L_sub)))
   matL <- function(L) 1 / (1 + exp(-log(19) * (L - l$L50) / (l$L95 - l$L50)))
   mat_beg <- if (female) cbind(0, matL(L_beg)[, -1, drop = FALSE]) else L_beg * 0
-  list(ages = ages, recP = recP, linf_g = linf_g, len = len, M = l$M, cv_res = gtg$cv_res,
+  list(ages = ages, recP = recP, linf_g = linf_g, len = len, cv_res = gtg$cv_res,
+       M = gtg_M_matrix(l$M, length(recP), ages),      # morph x age (M may vary by age)
        L50 = l$L50, L95 = l$L95, fleets = fl,
        w_beg = l$a * L_beg^l$b, w_sub = l$a * L_sub^l$b, nsub = nsub, tsub = tsub, L_sub = L_sub,
        mat_beg = mat_beg, sel_sub = sel_sub, sel = lapply(sel_sub, function(x) apply(x, c(1, 2), mean)),
@@ -150,14 +151,14 @@ om_sex_gtg_project <- function(stk, sr, Gs, fq, deviances, years) {
         N[1, y, , i] <- 0.5 * rec[y, i]
       }
       if (y < ny) for (s in sx) {
-        z <- Fe[, y, s, i] + Gs[[s]]$M
+        z <- Fe[, y, s, i] + Gs[[s]]$M[1, ]
         n <- N[, y, s, i] * exp(-z)
         N[2:na, y + 1, s, i] <- n[1:(na - 1)]
         N[na, y + 1, s, i] <- N[na, y + 1, s, i] + n[na]
       }
     }
   }
-  Mq <- arr(); for (s in sx) Mq[, , s, ] <- Gs[[s]]$M
+  Mq <- arr(); for (s in sx) Mq[, , s, ] <- Gs[[s]]$M[1, ]
   # catch numbers from the morph catch (fleets select on each morph's length within the year), so catch biomass
   # (with the morph catch weight) matches the morph equilibrium; Baranov with the annual effective F would not
   CN <- N * CR
