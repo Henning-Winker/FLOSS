@@ -182,6 +182,33 @@ gtg_sex_numbers <- function(om, s, y, i) {
   sweep(l, 2, ifelse(colSums(l) > 0, n / colSums(l), 0), `*`)
 }
 
+# expected catch (fleet) or survey numbers of one sex with growth morphs by age and length: fleet catch as an
+# array age x length x sub-annual step (month of capture), survey numbers as age x length x 1 at the survey time.
+# Lengths come from the morphs, so the selectivity at length within each age is in the result (gear-selected keys).
+gtg_sex_age_len <- function(om, s, y, i, lens, fleet = NULL, survey_sel = NULL, timing = 0.5) {
+  G <- om$gtg$G[[s]]; bin <- diff(lens[1:2]); y <- ac(y); Nm <- gtg_sex_numbers(om, s, y, i)
+  na <- length(G$ages); nl <- length(lens)
+  if (!is.null(fleet)) {
+    fy <- c(om$fapic[, y, , , , i])
+    cy <- gtg_catch_sub(G, Nm, ff_sex(G, fy))[[fleet]]
+    ld <- gtg_len_dist(G, lens, bin, fleet)
+    out <- array(0, c(na, nl, G$nsub))
+    for (st in seq_len(G$nsub)) for (a in seq_len(na)) out[a, , st] <- as.numeric(cy[, a, st] %*% ld[[st]][[a]])
+    return(out)
+  }
+  fy <- c(om$fapic[, y, , , , i])
+  Z <- G$M + Reduce(`+`, lapply(G$fleets, function(f) G$sel[[f]] * fy))
+  Nt <- Nm * exp(-timing * Z)
+  Lm <- G$len(G$ages + timing); sd <- pmax(G$cv_res * Lm, 1e-3)
+  sl <- sel_len_floss(survey_sel, lens + bin / 2)
+  out <- array(0, c(na, nl, 1))
+  for (a in seq_len(na)) {
+    P <- stats::pnorm(outer(Lm[, a], lens + bin, "-") / -sd[, a]) - stats::pnorm(outer(Lm[, a], lens, "-") / -sd[, a])
+    out[a, , 1] <- as.numeric(Nt[, a] %*% P) * sl
+  }
+  out
+}
+
 # expected catch at length (fleet) or survey numbers at length of one sex with growth morphs
 gtg_sex_len <- function(om, s, y, i, lens, fleet = NULL, survey_sel = NULL, timing = 0.5) {
   G <- om$gtg$G[[s]]; bin <- diff(lens[1:2]); y <- ac(y); Nm <- gtg_sex_numbers(om, s, y, i)

@@ -176,45 +176,73 @@ alk_sample_sex <- function(om, fleet, n = 200, years = tail(om$years, 5), iter =
 
 #' Biological samples by sex from a sex-structured operating model
 #'
-#' Per-fish samples from a fleet's catch of an [om_sex()] model, in the format of the biological samples of
-#' FLOSS (`bio.csv`: one row per fish, `len_mm`, `age`, `wt_g`) with a `sex` column (F, M). Fish are drawn
-#' jointly over sex, age and length (catch at age by sex through the mid-year age-length keys of each sex), so
-#' the sex ratio at length is in the data; a share `p_aged` is aged (the others have `age = NA`).
+#' Per-fish samples from a fleet's catch or a survey of an [om_sex()] model, in the format of the biological
+#' samples of FLOSS (`bio.csv`: one row per fish, `len_mm`, `age`, `wt_g`) with a `sex` column (F, M). Fish are
+#' drawn jointly over sex, age and length, so the sex ratio at length is in the data; a share `p_aged` is aged
+#' (the others have `age = NA`).
+#'
+#' With growth morphs (`om_sex(gtg = )`), ages and lengths come from the morphs in each sex's catch, by month
+#' of capture (`season` = month), or in the survey at its time: the lengths at age carry the selectivity of the
+#' sampled gear and the removal of fast growers by fishing, as for real ageing samples. Without morphs, the
+#' catch at age is spread over length by the mid-year age-length key of each sex weighted by the gear's
+#' selectivity at length.
 #'
 #' Read into FLicc with `alk_flicc(x, gears = fleet)` (ages by sex), or into FLR keys with [bio_alk()]
 #' (`unit` = sex).
 #'
 #' @param om [om_sex()] result.
-#' @param fleet fleet name.
+#' @param fleet fleet name (or `NULL` with `survey_sel`).
 #' @param n fish per year (both sexes).
 #' @param years years.
 #' @param iter iteration.
 #' @param p_aged share of the fish aged.
 #' @param species species label.
+#' @param survey_sel survey selectivity at length ([selectivity()]), for samples from a survey.
+#' @param timing survey time (fraction of the year).
+#' @param source label of the gear in the output (default the fleet name, or "survey").
 #' @return a data frame: `species`, `iter`, `year`, `season`, `source`, `fish_id`, `sex`, `len_mm`, `age`, `wt_g`.
 #' @export
-bio_sex <- function(om, fleet, n = 200, years = utils::tail(om$years, 5), iter = 1, p_aged = 1,
-                    species = "sexed stock") {
+bio_sex <- function(om, fleet = NULL, n = 200, years = utils::tail(om$years, 5), iter = 1, p_aged = 1,
+                    species = "sexed stock", survey_sel = NULL, timing = 0.5, source = NULL) {
+  if (is.null(fleet) && is.null(survey_sel)) stop("give a fleet or a survey selectivity (survey_sel)")
   st <- om$stock; lens <- om$lens; bw <- if (length(lens) > 1) lens[2] - lens[1] else 1
   ages <- as.numeric(dimnames(st)$age)
   yy <- as.character(years)
-  ca <- lapply(c(F = "F", M = "M"), function(s) {
-    sf <- om$sel_fleet[[fleet]][, 1, s, , , 1, drop = TRUE]
-    f_fl <- outer(c(sf), c(om$fapic[, yy, , , , iter]))
-    z <- harvest(st)[, yy, s, , , iter, drop = TRUE] + m(st)[, yy, s, , , iter, drop = TRUE]
-    stock.n(st)[, yy, s, , , iter, drop = TRUE] * f_fl / z * (1 - exp(-z))
-  })
-  K <- lapply(c(F = "F", M = "M"), function(s) alk_floss(om$lh[[s]], ages, lens, 0.5))
-  grid <- expand.grid(age = seq_along(ages), len = seq_along(lens), sex = c("F", "M"), stringsAsFactors = FALSE)
-  do.call(rbind, lapply(seq_along(yy), function(j) {
-    p <- c(c(ca$F[, j] * K$F), c(ca$M[, j] * K$M))
+  src <- source %||% (fleet %||% "survey")
+  mid <- lens + bw / 2
+  # joint numbers by sex: list over years of arrays age x length x step
+  joint <- function(s, y) {
+    if (!is.null(om$gtg)) return(gtg_sex_age_len(om, s, y, iter, lens, fleet = fleet, survey_sel = survey_sel,
+                                                  timing = timing))
+    if (!is.null(fleet)) {
+      sf <- om$sel_fleet[[fleet]][, y, s, , , 1, drop = TRUE]
+      f_fl <- c(sf) * c(om$fapic[, y, , , , iter])
+      z <- c(harvest(st)[, y, s, , , iter]) + c(m(st)[, y, s, , , iter])
+      ca <- c(stock.n(st)[, y, s, , , iter]) * f_fl / z * (1 - exp(-z))
+      K <- alk_floss(om$lh[[s]], ages, lens, 0.5)
+      K <- sweep(K, 2, sel_len_floss(om$sel[[fleet]] %||% attr(st, "sel")[[fleet]], mid), `*`)
+      K <- K / pmax(rowSums(K), 1e-300)
+      return(array(ca * K, c(length(ages), length(lens), 1)))
+    }
+    z <- c(harvest(st)[, y, s, , , iter]) + c(m(st)[, y, s, , , iter])
+    na <- c(stock.n(st)[, y, s, , , iter]) * exp(-timing * z)
+    K <- alk_floss(om$lh[[s]], ages, lens, timing)
+    array(sweep(na * K, 2, sel_len_floss(survey_sel, mid), `*`), c(length(ages), length(lens), 1))
+  }
+  do.call(rbind, lapply(yy, function(y) {
+    J <- list(F = joint("F", y), M = joint("M", y))
+    ns <- dim(J$F)[3]
+    grid <- expand.grid(age = seq_along(ages), len = seq_along(lens), step = seq_len(ns), sex = c("F", "M"),
+                        stringsAsFactors = FALSE)
+    p <- c(c(J$F), c(J$M))
     i <- sample(nrow(grid), n, replace = TRUE, prob = p / sum(p))
     g <- grid[i, ]
     L <- lens[g$len] + stats::runif(n) * bw
     sx <- g$sex
     w <- vapply(seq_len(n), function(k) om$lh[[sx[k]]]$a * L[k]^om$lh[[sx[k]]]$b, 0)
     age <- ages[g$age]; age[stats::runif(n) > p_aged] <- NA
-    data.frame(species = species, iter = iter, year = as.integer(yy[j]), season = 1L, source = fleet,
+    season <- if (ns > 1) as.integer(g$step) else if (is.null(fleet)) as.integer(max(1, ceiling(timing * 12))) else 1L
+    data.frame(species = species, iter = iter, year = as.integer(y), season = season, source = src,
                fish_id = seq_len(n), sex = sx, len_mm = round(L * 10), age = age, wt_g = round(w * 1000, 1))
   }))
 }
