@@ -13,6 +13,11 @@ om_ui <- function() {
             column(4, sliderInput("nsim", lab("Iterations", "nsim"), min = 5, max = 100, value = 20, step = 5)),
             column(4, br(), checkboxInput("ar1", lab("Autocorrelated recruitment", "ar1"), FALSE))),
           p(class = "note", "Each iteration is one possible history of the stock with the same fishery and biology but different recruitment and effort noise. Each can become one dataset in Sampling."),
+          fluidRow(
+            column(4, sliderInput("gtg_n", lab("Growth morphs (1 = none)", "gtg"), min = 1, max = 25, value = GTG_N_DEFAULT, step = 2)),
+            column(4, conditionalPanel("input.gtg_n > 1",
+              sliderInput("gtg_cv", lab("CV of Linf among fish", "gtg_cv"), min = 0.05, max = 0.2, value = 0.1, step = 0.01)))),
+          p(class = "note", "Growth morphs are groups of fish that grow to different sizes. Gears select by length, so fast growers are caught first and fishing leaves the survivors smaller at age (the Rosa Lee effect). With one morph, all fish of an age are removed at the same rate and the length data keep the unfished length distribution. Use morphs (15 is a good number) when the length data will be analysed; building takes longer."),
           div(class = "infobox", tags$strong("How the stock is built. "),
             "Life history gives growth, maturity and natural mortality at age. Each species is scaled so that its equilibrium maximum sustainable yield equals the target MSY, under the combined selectivity of all fleets. Fishing mortality by fleet = relative catchability x Fmsy x efficiency x effort. The stock is then projected year by year with random recruitment.")),
         box(width = 12, title = "Species in the operating model",
@@ -33,7 +38,8 @@ om_ui <- function() {
       tabPanel("Equilibrium",
         box(width = 12, title = "Production curve and the observed path",
           fluidRow(column(4, checkboxInput("om_eq_rel", "Relative to MSY reference points", FALSE)),
-                   column(4, checkboxInput("om_eq_obs", "Show the simulated history (when Hide truth is unticked)", TRUE))),
+                   column(4, checkboxInput("om_eq_obs", "Show the simulated history (when Hide truth is unticked)", TRUE)),
+                   column(4, uiOutput("om_eq_gtg_ui"))),
           plotOutput("om_eq", height = 460),
           p(class = "note", "Equilibrium yield, spawning biomass and recruitment against fishing mortality and spawning biomass: what the stock would settle at if fished at each level for a long time. Points: the simulated years (first iteration shown at the top). Off-curve points mean the stock is not at equilibrium."))),
       tabPanel("Spawners vs vulnerable",
@@ -85,8 +91,15 @@ om_server <- function(input, output, session, rv, r) {
     plot_fleets(r$om(), what = input$om_fleet_what %||% "fapic") + theme_bw(base_size = 14)
   })
 
+  output$om_eq_gtg_ui <- renderUI({
+    req(rv$oms)
+    if (!is.null(r$om()$gtg))
+      checkboxInput("om_eq_gtg", "Show the growth-morph equilibrium (Fmsy and Bmsy with morphs)", TRUE)
+  })
+
   output$om_eq <- renderPlot({
-    plot_eq(r$om(), iter = r$iters_om()[1], obs = isTRUE(input$om_eq_obs) && r$show_truth(), rel = isTRUE(input$om_eq_rel))
+    plot_eq(r$om(), iter = r$iters_om()[1], obs = isTRUE(input$om_eq_obs) && r$show_truth(), rel = isTRUE(input$om_eq_rel),
+            gtg = !is.null(r$om()$gtg) && isTRUE(input$om_eq_gtg %||% TRUE))
   })
 
   output$om_ssbvb <- renderPlot(plot_ssb_vb(r$om()) )

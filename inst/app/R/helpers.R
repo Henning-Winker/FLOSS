@@ -8,6 +8,9 @@
 for (.f in getNamespaceExports("FLOSS")) assign(.f, getExportedValue("FLOSS", .f))
 rm(.f)
 
+# Default number of growth morphs in Step 3 (1 = no morphs)
+GTG_N_DEFAULT <- 15
+
 # ---- small UI pieces -----------------------------------------------------------
 
 # An (i) symbol with the explanation from floss_tip() shown on hover
@@ -202,7 +205,13 @@ make_reactives <- function(input, rv) {
 
   r$om_snap <- reactive({
     list(fishery = r$fishery(), species = r$species_used(),
-         nsim = input$nsim %||% 20, ar1 = isTRUE(input$ar1))
+         nsim = input$nsim %||% 20, ar1 = isTRUE(input$ar1), gtg = r$gtg())
+  })
+
+  # growth-morph settings for build_om(gtg = ): NULL for one morph
+  r$gtg <- reactive({
+    n <- input$gtg_n %||% GTG_N_DEFAULT
+    if (n <= 1) NULL else list(n = n, cv = input$gtg_cv %||% 0.1)
   })
 
   r$om_current <- reactive(!is.null(rv$oms) && identical(r$om_snap(), rv$om_snap))

@@ -119,7 +119,8 @@ treat_server <- function(input, output, session, rv, r) {
     withProgress(message = "Running the baseline and the treatment.", value = 0.5, {
       res <- tryCatch(run_treatment(sp, r$fishery(), stats::setNames(list(tr), tr$name), nsim = n,
                                     oem = oem, iters = seq_len(min(5, n)),
-                                    seed = input$fish_seed %||% 123, ar1 = isTRUE(input$ar1)),
+                                    seed = input$fish_seed %||% 123, ar1 = isTRUE(input$ar1),
+                                    gtg = r$gtg()),
                       error = function(e) e)
     })
     if (inherits(res, "error")) {

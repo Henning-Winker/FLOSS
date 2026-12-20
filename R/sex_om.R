@@ -308,7 +308,7 @@ expand_years_sex <- function(stk, years) {
                 stock.wt = rep_y2(stock.wt(one)), catch.wt = rep_y2(catch.wt(one)),
                 landings.wt = rep_y2(landings.wt(one)), discards.wt = rep_y2(discards.wt(one)),
                 harvest = rep_y2(harvest(one)))
-  harvest.spwn(st)[] <- 0; m.spwn(st)[] <- 0
+  harvest.spwn(st) <- m.spwn(st) <- FLQuant(0, dimnames = dimnames(harvest(st)))   # all iterations (FLCore >= 2.6.35)
   discards.n(st)[] <- 0; landings.n(st)[] <- 1; catch.n(st)[] <- 1
   units(harvest(st)) <- "f"
   range(st, c("minfbar", "maxfbar")) <- range(stk)[c("minfbar", "maxfbar")]

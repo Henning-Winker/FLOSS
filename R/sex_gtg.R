@@ -166,7 +166,7 @@ om_sex_gtg_project <- function(stk, sr, Gs, fq, deviances, years) {
   st <- FLStock(stock.n = q(N), catch.n = q(CN), landings.n = q(CN), discards.n = q(0 * CN),
                 m = q(Mq), mat = q(Mt), stock.wt = q(W), catch.wt = q(CW), landings.wt = q(CW),
                 discards.wt = q(CW), harvest = q(Fe, "f"))
-  harvest.spwn(st)[] <- 0; m.spwn(st)[] <- 0
+  harvest.spwn(st) <- m.spwn(st) <- FLQuant(0, dimnames = dimnames(harvest(st)))   # all iterations (FLCore >= 2.6.35)
   range(st, c("minfbar", "maxfbar")) <- range(stk)[c("minfbar", "maxfbar")]
   landings(st) <- computeLandings(st); discards(st) <- computeDiscards(st); catch(st) <- computeCatch(st)
   stock(st) <- computeStock(st)

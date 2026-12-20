@@ -15,6 +15,5 @@ species_sel(sp, lhpar = species_lhpar(sp))
 named list (one per fleet) of \code{sel_la()} results.
 }
 \description{
-Wraps \code{\link[FLRef:sel_la]{FLRef::sel_la()}} for every fleet of the species, over ages
-\code{0:tmax}.
+\code{\link[=sel_la_spec]{sel_la_spec()}} for every fleet of the species, over ages \code{0:tmax}.
 }

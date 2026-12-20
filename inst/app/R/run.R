@@ -127,7 +127,8 @@ run_server <- function(input, output, session, rv, r) {
     withProgress(message = "Building the operating model.", value = 0, {
       # species already built with the same fishery and settings are reused
       old <- if (!is.null(rv$om_snap) && identical(rv$om_snap$fishery, f) &&
-                 identical(rv$om_snap$nsim, n) && identical(rv$om_snap$ar1, isTRUE(input$ar1)))
+                 identical(rv$om_snap$nsim, n) && identical(rv$om_snap$ar1, isTRUE(input$ar1)) &&
+                 identical(rv$om_snap$gtg, r$gtg()))
         rv$oms else NULL
       eff <- effort_sim(f, n)
       oms <- tryCatch({
@@ -136,7 +137,7 @@ run_server <- function(input, output, session, rv, r) {
           incProgress(1 / length(sps), detail = sps[[id]]$species)
           same <- !is.null(old[[id]]) && identical(old[[id]]$species, sps[[id]])
           out[[id]] <- if (same) old[[id]] else
-            build_om(sps[[id]], f, nsim = n, effort = eff, ar1 = isTRUE(input$ar1))
+            build_om(sps[[id]], f, nsim = n, effort = eff, ar1 = isTRUE(input$ar1), gtg = r$gtg())
         }
         structure(out, class = "floss_oms")
       }, error = function(e) e)

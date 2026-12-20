@@ -107,6 +107,11 @@ relative catchability × Fmsy × selectivity) and projects the stock with
 stochastic recruitment. Use 100 or more iterations in practice; 20 keeps this
 guide quick.
 
+Growth morphs (`build_oms(..., gtg = gtg_settings())`) let gears select fast
+and slow growers differently, so that fishing leaves the survivors smaller at
+age. They matter when the length data will be analysed. The app uses 15 morphs
+by default (Step 3, Settings; 1 = none). Guide 8 covers them.
+
 ```{r 3-operating-models}
 ids <- c("siganus_sutor", "lethrinus_mahsena", "lutjanus_bohar",
          "carcharhinus_melanopterus")

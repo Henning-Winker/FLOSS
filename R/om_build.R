@@ -119,10 +119,16 @@ calibrate_msy <- function(sp, sels = NULL) {
 #' @param treatment optional [treatment()] (changes to effort, recruitment,
 #'   selectivity, creep or M); random numbers are unchanged, so a treated and
 #'   an untreated operating model differ only by the treatment.
-#' @param gtg optional [gtg_settings()]: track growth-type groups (morphs that
-#'   differ in Linf) through each cohort's fleet F history; length and age
-#'   samples then come from the morphs in each fleet's catch. `NULL` (default)
-#'   for no morphs.
+#' @param gtg optional [gtg_settings()] (or `TRUE` for the defaults): track
+#'   growth-type groups (morphs that differ in Linf) through each cohort's
+#'   fleet F history; length and age samples then come from the morphs in each
+#'   fleet's catch. `NULL` (default) or `n = 1` for no morphs. Selectivity
+#'   treatments change the morphs' selectivity at length from their first
+#'   year.
+#' @param refpts reference points of the stock (`om$stock@refpts`, used for
+#'   status) with growth morphs: `"age"` (default) from FLBRP on the realised
+#'   (fished) exploitation pattern, as without morphs; `"gtg"` from the morph
+#'   equilibrium. Both sets are kept in `om$gtg` (`refpts_flbrp`, `refpts`).
 #' @return an object of class `floss_om`: a list with `stock` (`FLStockR`),
 #'   `sr` (`FLSR`), `brp` (calibrated equilibrium), `sel` (fleet
 #'   selectivities), `fapic` and `f_fleet` (`FLQuants` of apical F and
@@ -131,9 +137,10 @@ calibrate_msy <- function(sp, sels = NULL) {
 #' @export
 build_om <- function(sp, fishery, nsim = 100, effort = NULL, sigmaQ = 0,
                      ar1 = FALSE, seed = fishery$seed, treatment = NULL,
-                     gtg = NULL) {
-  if (!is.null(gtg) && length(treatment$selectivity))
-    stop("selectivity treatments are not yet supported with growth morphs (gtg)")
+                     gtg = NULL, refpts = c("age", "gtg")) {
+  refpts <- match.arg(refpts)
+  if (isTRUE(gtg)) gtg <- list()
+  if (is.list(gtg) && identical(as.integer(gtg$n %||% 15), 1L)) gtg <- NULL   # one morph: no morphs
   sp <- validate_species(sp, fishery)
   yrs <- fishery_years(fishery)
   ny <- length(yrs)
@@ -195,13 +202,12 @@ build_om <- function(sp, fishery, nsim = 100, effort = NULL, sigmaQ = 0,
   # growth morphs: effective F, weight and maturity at age from the morph dynamics (see gtg.R)
   G <- NULL
   if (!is.null(gtg)) {
-    if (isTRUE(gtg)) gtg <- list()
     gtg <- do.call(gtg_settings, gtg[intersect(names(gtg), c("n", "maxsd", "cv", "cv_res", "nsub"))])
     lh0 <- sp$lh
     vb0 <- function(t) lh0$linf * (1 - exp(-lh0$k * (t - lh0$t0)))
     a1 <- which(as.numeric(ages) >= 1)
     wscale <- sum(c(stock.wt(stk)[a1, 1, , , , 1])) / sum(lh0$a * vb0(as.numeric(ages)[a1])^lh0$b)
-    G <- gtg_setup(sp, fishery$fleets, gtg, wscale = wscale)
+    G <- gtg_setup(sp, fishery$fleets, gtg, wscale = wscale, sel_changes = treatment$selectivity, years = yrs)
     fapic_full <- fapic
     fl <- fishery$fleets
     arr <- function() array(0, c(length(ages), ny, nsim))
@@ -260,10 +266,11 @@ build_om <- function(sp, fishery, nsim = 100, effort = NULL, sigmaQ = 0,
     pat <- vapply(fishery$fleets, function(f) stats::median(c(apply(fapic[[f]][, ly], 6, mean))), 0)
     pat <- pat / sum(pat)
     rng <- range(om)
-    gtg_rp <- gtg_refpts(G, an(params(sr)["a"]), an(params(sr)["b"]), pat,
+    gtg_rp <- gtg_refpts(gtg_year(G, ny), an(params(sr)["a"]), an(params(sr)["b"]), pat,
                          fbar_ages = rng[["minfbar"]]:rng[["maxfbar"]])
-    om@refpts <- FLPar(Fmsy = gtg_rp[["Fmsy"]], Bmsy = gtg_rp[["Bmsy"]], Bthr = 0.5 * gtg_rp[["Bmsy"]],
-                       Blim = 0.25 * gtg_rp[["Bmsy"]], MSY = gtg_rp[["MSY"]], B0 = gtg_rp[["B0"]])
+    if (refpts == "gtg")
+      om@refpts <- FLPar(Fmsy = gtg_rp[["Fmsy"]], Bmsy = gtg_rp[["Bmsy"]], Bthr = 0.5 * gtg_rp[["Bmsy"]],
+                         Blim = 0.25 * gtg_rp[["Bmsy"]], MSY = gtg_rp[["MSY"]], B0 = gtg_rp[["B0"]])
   }
   name(om) <- sp$species
   desc(om) <- paste("FLOSS OM:", sp$species, "|", fishery$name)
@@ -273,7 +280,7 @@ build_om <- function(sp, fishery, nsim = 100, effort = NULL, sigmaQ = 0,
     # true equilibrium SPR by year from the morphs at each year's fleet F
     spr <- fapic[[1]] %=% NA_real_
     for (i in seq_len(nsim)) for (y in keep)
-      spr[, y, , , , i] <- gtg_spr(G, sapply(fishery$fleets, function(f) c(fapic[[f]][, y, , , , i])))
+      spr[, y, , , , i] <- gtg_spr(gtg_year(G, match(y, ac(yrs))), sapply(fishery$fleets, function(f) c(fapic[[f]][, y, , , , i])))
     gtg_out <- list(G = G, spr = spr, fapic_full = fapic_full, years_full = yrs, refpts = gtg_rp,
                     refpts_flbrp = FLPar(Fmsy = an(pts[1]), Bmsy = bmsy, MSY = an(FLBRP::refpts(eq)["msy", "yield"]),
                                          B0 = an(FLBRP::refpts(eq)["virgin", "ssb"])),

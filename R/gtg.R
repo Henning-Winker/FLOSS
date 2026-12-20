@@ -42,7 +42,7 @@ sel_len_spec <- function(s, L, Lmax) {
 }
 
 # morph structure: lengths, weights, maturity and selectivity at age by morph (morph x age matrices)
-gtg_setup <- function(sp, fleets, gtg, wscale = 1) {
+gtg_setup <- function(sp, fleets, gtg, wscale = 1, sel_changes = NULL, years = NULL) {
   lh <- sp$lh
   ages <- 0:lh$tmax
   gtg <- gtg_settings(gtg$n, gtg$maxsd, gtg$cv, gtg$cv_res, gtg$nsub %||% 12)
@@ -57,17 +57,52 @@ gtg_setup <- function(sp, fleets, gtg, wscale = 1) {
   Lmax <- 1.5 * max(linf_g)
   nsub <- gtg$nsub; tsub <- (seq_len(nsub) - 0.5) / nsub    # sub-annual steps (middle of each)
   L_sub <- array(vapply(tsub, function(t) len(ages + t), L_beg), c(dim(L_beg), nsub))
-  sel_sub <- lapply(sp$sel[fleets], function(s) array(sel_len_spec(s, L_sub, Lmax), dim(L_sub)))
+  sel_set <- function(s) {
+    sub <- array(sel_len_spec(s, L_sub, Lmax), dim(L_sub))
+    list(sel_sub = sub, sel = apply(sub, c(1, 2), mean), sel_fun = function(L) sel_len_spec(s, L, Lmax))
+  }
+  base <- lapply(sp$sel[fleets], sel_set)
+  # selectivity changes over time (selectivity treatments): one set per period, and the period of each year
+  regimes <- regime <- NULL
+  if (length(sel_changes)) {
+    if (is.null(years)) stop("'years' is needed with selectivity changes")
+    regimes <- lapply(fleets, function(f) list(base[[f]])); names(regimes) <- fleets
+    regime <- lapply(fleets, function(f) rep(1L, length(years))); names(regime) <- fleets
+    for (sc in sel_changes[order(vapply(sel_changes, function(z) as.numeric(z$from), 0))]) {
+      f <- sc$fleet
+      if (!f %in% fleets) next
+      regimes[[f]] <- c(regimes[[f]], list(sel_set(sc$sel)))
+      regime[[f]][years >= sc$from] <- length(regimes[[f]])
+    }
+  }
   list(ages = ages, recP = recP, linf_g = linf_g, len = len, M = lh$M, cv_res = gtg$cv_res,
        L50 = L50, L95 = L95, fleets = fleets,
        w_beg = wscale * lh$a * L_beg^lh$b, w_mid = wscale * lh$a * L_mid^lh$b,
        w_sub = wscale * lh$a * L_sub^lh$b, nsub = nsub, tsub = tsub, L_sub = L_sub,
        mat_beg = cbind(0, (1 / (1 + exp(-log(19) * (L_beg - L50) / (L95 - L50))))[, -1, drop = FALSE]),  # age 0 immature (FLasher ignores age-0 SSB)
-       sel_sub = sel_sub,                                    # morph x age x sub-step, at the length in that step
-       sel = lapply(sel_sub, function(x) apply(x, c(1, 2), mean)),   # mean over the year: annual Z and survival
-       sel_fun = lapply(sp$sel[fleets], function(s) function(L) sel_len_spec(s, L, Lmax)),
+       sel_sub = lapply(base, `[[`, "sel_sub"),              # morph x age x sub-step, at the length in that step
+       sel = lapply(base, `[[`, "sel"),                      # mean over the year: annual Z and survival
+       sel_fun = lapply(base, `[[`, "sel_fun"),
+       years = years, regimes = regimes, regime = regime,
        settings = gtg)
 }
+
+# morph structure with the fleet selectivities of year index y (row y of the F matrix, i.e. years of
+# gtg_setup()); unchanged without selectivity changes
+gtg_year <- function(G, y) {
+  if (is.null(G$regime)) return(G)
+  for (f in names(G$regime)) {
+    r <- G$regime[[f]][y]
+    if (r > 1) {
+      s <- G$regimes[[f]][[r]]
+      G$sel_sub[[f]] <- s$sel_sub; G$sel[[f]] <- s$sel; G$sel_fun[[f]] <- s$sel_fun
+    }
+  }
+  G
+}
+
+# period (selectivity set) of a fleet in year index y; 1 without changes
+gtg_regime <- function(G, fleet, y) if (is.null(G$regime)) 1L else G$regime[[fleet]][y]
 
 # catch numbers by fleet, morph, age and sub-annual step for numbers l (morph x age) at the start of the year:
 # within the year, each fleet selects on the length of each morph in that step. Survival over the year equals
@@ -107,8 +142,11 @@ gtg_spr <- function(G, Ff) {
 gtg_track <- function(G, Fy) {
   ny <- nrow(Fy); na <- length(G$ages); ng <- length(G$recP); fl <- colnames(Fy)
   l <- Z <- array(0, c(ng, na, ny))
-  for (y in seq_len(ny)) Z[, , y] <- G$M + Reduce(`+`, lapply(fl, function(f) G$sel[[f]] * Fy[y, f]))
-  l[, , 1] <- gtg_pr(G, Fy[1, ])$l
+  for (y in seq_len(ny)) {
+    Gy <- gtg_year(G, y)
+    Z[, , y] <- G$M + Reduce(`+`, lapply(fl, function(f) Gy$sel[[f]] * Fy[y, f]))
+  }
+  l[, , 1] <- gtg_pr(gtg_year(G, 1), Fy[1, ])$l
   for (y in seq_len(ny - 1)) {
     l[, 1, y + 1] <- G$recP
     l[, 2:na, y + 1] <- l[, 1:(na - 1), y] * exp(-Z[, 1:(na - 1), y])
@@ -131,7 +169,7 @@ gtg_aggregate <- function(G, Fy, tr = gtg_track(G, Fy), keep_sub = FALSE) {
   cn <- lapply(fl, function(f) array(0, dim(l))); names(cn) <- fl
   cw <- lapply(fl, function(f) matrix(0, dim(l)[2], ny)); names(cw) <- fl
   for (y in seq_len(ny)) {
-    cy <- gtg_catch_sub(G, l[, , y], stats::setNames(Fy[y, ], fl))
+    cy <- gtg_catch_sub(gtg_year(G, y), l[, , y], stats::setNames(Fy[y, ], fl))
     for (f in fl) {
       if (keep_sub) csub[[f]][, , y, ] <- cy[[f]]
       cn[[f]][, , y] <- apply(cy[[f]], c(1, 2), sum)
@@ -203,7 +241,9 @@ gtg_refpts <- function(G, a, b, p, fbar_ages, spr_ref = 0.4) {
   ssb <- function(e) max(a * e$phi - b, 0)
   Y <- function(x) { e <- eqx(x); s <- ssb(e); if (s <= 0) 0 else s / e$phi * e$ypr }
   xup <- 1; while (ssb(eqx(xup)) > 0 && xup < 1e3) xup <- xup * 2
-  xmsy <- stats::optimize(Y, c(0, xup), maximum = TRUE)$maximum
+  # grid first, then refine: yield is 0 beyond the crash F, where optimize() alone can get lost (low steepness)
+  xg <- seq(0, xup, length.out = 201); i <- which.max(vapply(xg, Y, 0))
+  xmsy <- stats::optimize(Y, c(xg[max(1, i - 1)], xg[min(length(xg), i + 1)]), maximum = TRUE)$maximum
   em <- eqx(xmsy)
   xr <- stats::uniroot(function(x) eqx(x)$phi / phi0 - spr_ref, c(0, xup))$root
   er <- eqx(xr)
@@ -247,7 +287,7 @@ gtg_brp <- function(x, h = NULL, R0 = NULL, pattern = NULL, gtg = gtg_settings()
   a <- b <- NULL                                          # set directly only for an OM's own SRR
   if (inherits(x, "floss_om")) {
     if (is.null(x$gtg)) stop("the OM was built without growth morphs (gtg)")
-    G <- x$gtg$G
+    G <- gtg_year(x$gtg$G, length(x$gtg$years_full))       # selectivity of the last year
     if (is.null(pattern)) {
       ly <- utils::tail(dimnames(x$stock)$year, 3)
       pattern <- vapply(G$fleets, function(f) stats::median(c(apply(x$fapic[[f]][, ly], 6, mean))), 0)
@@ -289,4 +329,31 @@ gtg_brp <- function(x, h = NULL, R0 = NULL, pattern = NULL, gtg = gtg_settings()
   out <- c(rp[c("Fmsy", "Bmsy", "MSY", "B0")], BmsyB0 = rp[["Bmsy"]] / B0, rp[c("SPRmsy", "Fspr", "Bspr")],
            h = h_out, R0 = R0_out, stats::setNames(rp[["Fmult_msy"]] * p, paste0("Fmsy_", names(p))))
   do.call(FLPar, as.list(out))
+}
+
+#' Equilibrium curves of the growth-morph stock
+#'
+#' Spawning biomass, recruitment and yield at equilibrium along the fleet F pattern of the last years, from the
+#' morph dynamics (weight, maturity and effective selectivity at age change with F as fast growers are fished
+#' out). F is effective F on the fbar scale of the FLStock, as in `om$gtg$refpts`. Used by [plot_eq()] to compare
+#' with the age-based (FLBRP) curves.
+#' @param om a `floss_om` built with `gtg`.
+#' @param fmax largest F, as a multiple of the morph Fmsy.
+#' @param n number of F values.
+#' @return a data frame with `F`, `ssb`, `rec`, `yield`.
+#' @export
+gtg_eq_curves <- function(om, fmax = 4, n = 61) {
+  if (is.null(om$gtg)) stop("om was built without growth morphs (gtg)")
+  G <- gtg_year(om$gtg$G, length(om$gtg$years_full))
+  ly <- utils::tail(dimnames(om$stock)$year, 3)
+  p <- vapply(G$fleets, function(f) stats::median(c(apply(om$fapic[[f]][, ly], 6, mean))), 0)
+  p <- p / sum(p)
+  a <- an(params(om$sr)["a"]); b <- an(params(om$sr)["b"])
+  rng <- range(om$stock); fa <- match(rng[["minfbar"]]:rng[["maxfbar"]], G$ages)
+  xmsy <- om$gtg$refpts[["Fmult_msy"]]
+  do.call(rbind, lapply(seq(0, fmax * xmsy, length.out = n), function(x) {
+    e <- gtg_eq(G, x * p)
+    s <- max(a * e$phi - b, 0)
+    data.frame(F = mean(e$Feff[fa]), ssb = s, rec = s / e$phi, yield = s / e$phi * e$ypr)
+  }))
 }

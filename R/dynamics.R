@@ -14,15 +14,52 @@
 #' @param om a `floss_om`.
 #' @param iter iteration whose trajectory is shown.
 #' @param obs show the realised trajectory.
-#' @param rel plot relative to the MSY reference points.
+#' With growth morphs (`build_om(gtg = )`), the age-based curves come from
+#' FLBRP on the fished pattern of the last years: weight, maturity and
+#' selectivity at age are held at what fishing has left. `gtg = TRUE` adds
+#' the equilibrium curves of the morph dynamics ([gtg_eq_curves()]), in which
+#' these change with F, with the morph Fmsy and Bmsy (`om$gtg$refpts`) as
+#' diamonds.
+#'
+#' @param om a `floss_om`.
+#' @param iter iteration whose trajectory is shown.
+#' @param obs show the realised trajectory.
+#' @param rel plot relative to the MSY reference points (of the age-based
+#'   curves; the morph curves are scaled by the same values).
+#' @param gtg add the morph equilibrium curves (OMs built with morphs only).
 #' @return a `ggplot`.
 #' @export
-plot_eq <- function(om, iter = 1, obs = TRUE, rel = FALSE) {
+plot_eq <- function(om, iter = 1, obs = TRUE, rel = FALSE, gtg = !is.null(om$gtg)) {
   eq <- FLRef::computeFbrp(FLCore::iter(om$stock, iter), om$sr, proxy = "msy",
                            blim = 0.25, type = "btgt", verbose = FALSE)
-  FLRef::ploteq(eq, obs = obs, rel = rel) +
+  p <- FLRef::ploteq(eq, obs = obs, rel = rel) +
     ggplot2::ggtitle(om$species$species,
                      subtitle = if (obs) paste("Points: realised years, iteration", iter))
+  if (!isTRUE(gtg) || is.null(om$gtg)) return(p)
+  d <- gtg_eq_curves(om)
+  rp <- om$gtg$refpts
+  pt <- data.frame(F = rp[["Fmsy"]], ssb = rp[["Bmsy"]], rec = rp[["Bmsy"]] / gtg_phi(om, rp), yield = rp[["MSY"]])
+  if (rel) {
+    rb <- FLRef::Fbrp(eq)
+    sc <- c(F = an(rb[[1]]), ssb = an(rb["B0"]), rec = an(FLBRP::refpts(eq)["virgin", "rec"]), yield = an(rb["Yeq"]))
+    for (v in names(sc)) { d[[v]] <- d[[v]] / sc[[v]]; pt[[v]] <- pt[[v]] / sc[[v]] }
+  }
+  pan <- list(c("F", "ssb"), c("ssb", "rec"), c("F", "yield"), c("ssb", "yield"))
+  lay <- function(x) do.call(rbind, lapply(seq_along(pan), function(i)
+    data.frame(x = x[[pan[[i]][1]]], y = x[[pan[[i]][2]]], pos = as.character(i))))
+  p + ggplot2::geom_line(data = lay(d), ggplot2::aes(.data$x, .data$y), inherit.aes = FALSE,
+                         colour = "#D95F02", linetype = 2, linewidth = 0.7) +
+    ggplot2::geom_point(data = lay(pt), ggplot2::aes(.data$x, .data$y), inherit.aes = FALSE,
+                        shape = 23, size = 3, fill = "#D95F02", colour = "black") +
+    ggplot2::labs(caption = "Solid: age-based equilibrium (FLBRP, fished pattern). Dashed and diamonds: growth-morph equilibrium and its MSY.")
+}
+
+# unfished-equivalent spawning biomass per recruit of the morph equilibrium at MSY (for recruitment at Bmsy)
+gtg_phi <- function(om, rp) {
+  G <- gtg_year(om$gtg$G, length(om$gtg$years_full))
+  ly <- utils::tail(dimnames(om$stock)$year, 3)
+  p <- vapply(G$fleets, function(f) stats::median(c(apply(om$fapic[[f]][, ly], 6, mean))), 0)
+  gtg_eq(G, rp[["Fmult_msy"]] * p / sum(p))$phi
 }
 
 #' Stock-recruitment curve with simulated pairs

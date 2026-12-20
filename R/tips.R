@@ -23,6 +23,8 @@ floss_tips_list <- list(
   # operating model
   nsim = "Number of iterations (simulated histories); each can become one dataset.",
   ar1 = "Autocorrelated recruitment deviations: good and bad years come in runs.",
+  gtg = "Growth morphs: groups of fish with different asymptotic lengths (Linf). Gears select by length, so fishing removes fast growers first and the survivors are smaller at age. 1 = no morphs (all fish of an age fished alike).",
+  gtg_cv = "Coefficient of variation of Linf among fish: the spread of length at a given age. 0.1 is usual for teleosts.",
   # treatments
   treatment = "A controlled change from a given year, run against the baseline with the same random numbers.",
   # sampling

@@ -13,7 +13,8 @@ build_om(
   ar1 = FALSE,
   seed = fishery$seed,
   treatment = NULL,
-  gtg = NULL
+  gtg = NULL,
+  refpts = c("age", "gtg")
 )
 }
 \arguments{
@@ -38,10 +39,17 @@ with the species id so species differ but are reproducible.}
 selectivity, creep or M); random numbers are unchanged, so a treated and
 an untreated operating model differ only by the treatment.}
 
-\item{gtg}{optional \code{\link[=gtg_settings]{gtg_settings()}}: track growth-type groups (morphs that
-differ in Linf) through each cohort's fleet F history; length and age
-samples then come from the morphs in each fleet's catch. \code{NULL} (default)
-for no morphs.}
+\item{gtg}{optional \code{\link[=gtg_settings]{gtg_settings()}} (or \code{TRUE} for the defaults): track
+growth-type groups (morphs that differ in Linf) through each cohort's
+fleet F history; length and age samples then come from the morphs in each
+fleet's catch. \code{NULL} (default) or \code{n = 1} for no morphs. Selectivity
+treatments change the morphs' selectivity at length from their first
+year.}
+
+\item{refpts}{reference points of the stock (\code{om$stock@refpts}, used for
+status) with growth morphs: \code{"age"} (default) from FLBRP on the realised
+(fished) exploitation pattern, as without morphs; \code{"gtg"} from the morph
+equilibrium. Both sets are kept in \code{om$gtg} (\code{refpts_flbrp}, \code{refpts}).}
 }
 \value{
 an object of class \code{floss_om}: a list with \code{stock} (\code{FLStockR}),

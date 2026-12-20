@@ -4,7 +4,7 @@
 \alias{plot_eq}
 \title{Equilibrium curves with the realised trajectory}
 \usage{
-plot_eq(om, iter = 1, obs = TRUE, rel = FALSE)
+plot_eq(om, iter = 1, obs = TRUE, rel = FALSE, gtg = !is.null(om$gtg))
 }
 \arguments{
 \item{om}{a \code{floss_om}.}
@@ -13,7 +13,10 @@ plot_eq(om, iter = 1, obs = TRUE, rel = FALSE)
 
 \item{obs}{show the realised trajectory.}
 
-\item{rel}{plot relative to the MSY reference points.}
+\item{rel}{plot relative to the MSY reference points (of the age-based
+curves; the morph curves are scaled by the same values).}
+
+\item{gtg}{add the morph equilibrium curves (OMs built with morphs only).}
 }
 \value{
 a \code{ggplot}.

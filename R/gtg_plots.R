@@ -32,13 +32,18 @@ gtg_lfq <- function(om, oem = NULL, fleets = NULL, seasons = 12, iters = 1, year
   out <- lapply(fleets, function(f) {
     lens <- as.numeric(colnames(gears[[f]]$condALK))
     bin <- if (length(lens) > 1) diff(lens)[1] else 1
-    ld <- gtg_len_dist(G, lens, bin, f)
+    lds <- list()
+    ld_at <- function(yi) {
+      k <- gtg_regime(G, f, yi)
+      if (k > length(lds) || is.null(lds[[k]])) lds[[k]] <<- gtg_len_dist(gtg_year(G, yi), lens, bin, f)
+      lds[[k]]
+    }
     arr <- array(0, c(length(lens), length(years), 1, seasons, 1, length(iters)))
     for (j in seq_along(iters)) {
       cs <- gtg_catch_morph(om, iters[j], sub = TRUE)[[f]]           # morph x age x year x step
       for (y in seq_along(years)) {
         ca <- c(cn[[f]][, years[y], , , , iters[j]])
-        sk <- gtg_season_keys(G, array(cs[, , yi[y], ], dim(cs)[c(1, 2, 4)]), seasons, ld)
+        sk <- gtg_season_keys(G, array(cs[, , yi[y], ], dim(cs)[c(1, 2, 4)]), seasons, ld_at(yi[y]))
         for (s in seq_len(seasons)) arr[, y, 1, s, 1, j] <- crossprod(sk$keys[[s]], ca * sk$fr[, s])
         if (!identical(season_weights, "catch")) {
           w <- if (identical(season_weights, "equal")) rep(1, seasons) else season_weights

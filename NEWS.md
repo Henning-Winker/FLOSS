@@ -1,3 +1,21 @@
+# FLOSS (development): growth morphs in the app, selectivity treatments with morphs
+
+* Selectivity treatments now work with growth morphs: `build_om(gtg = , treatment = )` gives the morphs each
+  fleet's selectivity at length by period (old curve before the treatment year, new curve from it), in the morph
+  dynamics, catch at length, length samples, SPR by year and the morph reference points (last year's selectivity).
+  The previous error ("selectivity treatments are not yet supported with growth morphs") is gone.
+* `build_om(refpts = c("age", "gtg"))`: with morphs, `om$stock@refpts` (used for status) is now from FLBRP on the
+  realised exploitation pattern by default, as without morphs (`"gtg"` gives the morph equilibrium values, the
+  previous behaviour). Both sets stay in `om$gtg$refpts_flbrp` and `om$gtg$refpts`; for the reef species they
+  differ by less than 10%. `gtg = list(n = 1)` means no morphs (the standard OM).
+* `gtg_eq_curves()`: equilibrium SSB, recruitment and yield of the morph stock along the realised fleet pattern.
+  `plot_eq(gtg = TRUE)` draws them (dashed, with the morph MSY as diamonds) over the FLBRP curves.
+* Morph reference points: MSY is found on a grid before refining, so low-steepness stocks (blacktip reef shark) no
+  longer return Bmsy = 0.
+* Shiny app: Growth morphs (1 = none, default 15) and CV of Linf in Step 3 Settings, used for the operating model
+  and for treatments; Equilibrium tab option to show the growth-morph equilibrium; morph settings in the exported
+  settings file.
+
 # FLOSS (development): FLicc inputs
 
 * `flicc_inputs()`, `write_flicc()` and `export_data(format = "flicc")`: FLicc-ready inputs per species. Length

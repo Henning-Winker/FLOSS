@@ -86,7 +86,8 @@ export_server <- function(input, output, session, rv, r) {
     content = function(file) {
       yaml::write_yaml(list(
         floss_version = as.character(utils::packageVersion("FLOSS")),
-        seed = input$fish_seed, nsim = input$nsim, datasets = input$samp_n,
+        seed = input$fish_seed, nsim = input$nsim, ar1 = isTRUE(input$ar1), gtg = r$gtg(),
+        datasets = input$samp_n,
         fishery = unclass_list(r$fishery()),
         species = lapply(r$species_used(), unclass_list),
         oem = unclass_list(r$oem())), file)

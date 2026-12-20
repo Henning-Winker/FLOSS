@@ -14,7 +14,7 @@ them.
 ```
 1 Why morphs  ->  2 Fishery and species  ->  3 Morph settings  ->  4 Build the OM
   ->  5 Check the morphs  ->  6 Tune  ->  7 Seasonal length samples  ->  8 Age samples
-  ->  9 Export and fit  ->  Appendix: equations
+  ->  9 Export and fit  ->  10 Gear changes  ->  Appendix: equations
 ```
 
 ```{css, echo = FALSE}
@@ -142,7 +142,10 @@ round(om$gtg$refpts_flbrp, 3)
 
 The two sets of reference points differ. In the morph equilibrium, weight,
 maturity and effective selectivity at age change with F. FLBRP holds the
-fished pattern fixed. `om$stock@refpts` uses the morph values.
+fished pattern fixed. For the reef species the two differ by less than 10%.
+`om$stock@refpts`, used for status, holds the FLBRP values (`build_om(refpts =
+"gtg")` uses the morph values instead); `plot_eq()` draws the morph
+equilibrium curves and its MSY over the FLBRP curves.
 
 **Reference points from steepness and R0.** `gtg_brp()` computes the same
 morph-equilibrium reference points for any steepness $h$ and unfished
@@ -392,15 +395,38 @@ ggplot(est, aes(year, spr)) +
 For SSB relative to SSBmsy, SPR converts with the OM's steepness and
 Beverton–Holt relationship (Appendix A10).
 
-# 10 What is not covered
+# 10 Gear changes (selectivity treatments)
+
+A selectivity treatment changes a fleet's selectivity at length from a given
+year, for example a minimum size or a larger mesh. With morphs, the new curve
+applies to every morph from that year: the morph dynamics, the catch at length,
+the length samples, the true SPR and the morph reference points (which use the
+last year's selectivity) all follow it. Here the traps stop catching rabbitfish
+below about 22 cm from 2015:
+
+```{r gtg-treat, fig.height = 3.6}
+tr <- treatment(selectivity = list(fleet = "traps", from = 2015,
+                sel = selectivity("logistic", L50 = 22, L95 = 26)))
+om_tr <- build_om(sp_tuned, fy, nsim = 20, gtg = gs, treatment = tr)
+plot_gtg_selectivity(om_tr)
+```
+
+The plot shows the effective selectivity at age of the first and last year.
+The traps now take older fish, and because they still select by length, the
+fast growers of each cohort enter the catch first. The stock rebuilds:
+
+```{r gtg-treat-spr}
+spr_end <- function(o) round(stats::median(c(o$gtg$spr[, "2025"])), 2)
+c(before = spr_end(om_t), after = spr_end(om_tr))
+```
+
+# 11 What is not covered
 
 - **Projections (MSE).** The OM's FLStock is standard, but the morph
   composition is fixed by the historical F. Projecting with morphs needs the
   tracker stepped each year with the projected fleet F; this is not yet
   implemented. Projections with the FLStock as it stands use the last years'
   effective selectivity, weight and maturity at age.
-- **Selectivity treatments** (changes of gear selectivity over time) are not
-  yet combined with morphs.
 - **Survey samples** use the age-based keys of `FLRef`, without morphs.
 - **Sex structure** uses the FLStock unit dimension. Morphs are tracked outside
   the FLStock, so they could be combined with sex structure, but this is not

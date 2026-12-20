@@ -463,8 +463,12 @@ gtg_season_fun <- function(om, g, fleet, iters, S) {
   G <- om$gtg$G
   lens <- as.numeric(colnames(g$condALK))
   bin <- if (length(lens) > 1) diff(lens)[1] else 1
-  ld <- gtg_len_dist(G, lens, bin, fleet)
   cache <- new.env()
+  ld_at <- function(yi) {                                  # length distributions of the year's selectivity period
+    k <- paste0("ld", gtg_regime(G, fleet, yi))
+    if (is.null(cache[[k]])) cache[[k]] <- gtg_len_dist(gtg_year(G, yi), lens, bin, fleet)
+    cache[[k]]
+  }
   function(j, y) {
     ck <- paste0("c", iters[j])
     if (is.null(cache[[ck]])) cache[[ck]] <- gtg_catch_morph(om, iters[j], sub = TRUE)[[fleet]]
@@ -472,7 +476,7 @@ gtg_season_fun <- function(om, g, fleet, iters, S) {
     if (is.null(cache[[key]])) {
       yi <- match(as.character(y), as.character(om$gtg$years_full))
       cc <- cache[[ck]]
-      cache[[key]] <- gtg_season_keys(G, array(cc[, , yi, ], dim(cc)[c(1, 2, 4)]), S, ld)
+      cache[[key]] <- gtg_season_keys(G, array(cc[, , yi, ], dim(cc)[c(1, 2, 4)]), S, ld_at(yi))
     }
     cache[[key]]
   }
