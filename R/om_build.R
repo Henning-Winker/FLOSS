@@ -207,12 +207,18 @@ build_om <- function(sp, fishery, nsim = 100, effort = NULL, sigmaQ = 0,
     arr <- function() array(0, c(length(ages), ny, nsim))
     Feff <- wt_a <- mat_a <- cwt_a <- arr()
     shr <- lapply(fl, function(f) arr()); names(shr) <- fl
-    cwf <- shr
+    cwf <- crt <- shr
     for (i in seq_len(nsim)) {
-      Fy <- sapply(fl, function(f) c(fapic[[f]][, , , , , i]))
-      ag <- gtg_aggregate(G, matrix(Fy, ny, dimnames = list(NULL, fl)))
+      Fy <- matrix(sapply(fl, function(f) c(fapic[[f]][, , , , , i])), ny, dimnames = list(NULL, fl))
+      tr <- gtg_track(G, Fy)
+      ag <- gtg_aggregate(G, Fy, tr = tr)
+      Nm <- apply(tr$l, c(2, 3), sum)
       Feff[, , i] <- ag$Feff; wt_a[, , i] <- ag$wt; mat_a[, , i] <- ag$mat; cwt_a[, , i] <- ag$cwt_tot
-      for (f in fl) { shr[[f]][, , i] <- ag$share[[f]]; cwf[[f]][, , i] <- ag$cwt[[f]] }
+      for (f in fl) {
+        shr[[f]][, , i] <- ag$share[[f]]; cwf[[f]][, , i] <- ag$cwt[[f]]
+        # catch numbers per number at the start of the year, by age, from the morphs' sub-annual catch
+        crt[[f]][, , i] <- ifelse(Nm > 0, apply(ag$cn[[f]], c(2, 3), sum) / Nm, 0)
+      }
     }
     q_of <- function(x, u) flq(c(x), age = ages, years = yrs, nsim = nsim, units = u)
     f_fleet <- FLQuants(lapply(fl, function(f) q_of(Feff * shr[[f]], "f")))
@@ -221,6 +227,8 @@ build_om <- function(sp, fishery, nsim = 100, effort = NULL, sigmaQ = 0,
     catch.wt(stk)[] <- c(cwt_a); landings.wt(stk)[] <- c(cwt_a); discards.wt(stk)[] <- c(cwt_a)
     gtg_cwt <- FLQuants(lapply(fl, function(f) q_of(cwf[[f]], units(catch.wt(stk)))))
     names(gtg_cwt) <- fl
+    gtg_crt <- FLQuants(lapply(fl, function(f) q_of(crt[[f]], "")))
+    names(gtg_crt) <- fl
   }
 
   ftot <- Reduce(`+`, f_fleet)
@@ -233,11 +241,19 @@ build_om <- function(sp, fishery, nsim = 100, effort = NULL, sigmaQ = 0,
                         year = yrs[-1], quant = "fbar",
                         value = fb[, ac(yrs[-1])]))
   om <- window(om, start = yrs[3])
+  keep <- ac(yrs[3]:yrs[ny])
+  if (!is.null(G)) {
+    # catch at age from the morphs' sub-annual dynamics (not Baranov with the survival-equivalent annual F, which
+    # misplaces the catch of fast-growing ages whose F changes within the year), so that catch numbers, catch weight,
+    # length samples and the morph reference points agree
+    landings.n(om) <- Reduce(`+`, lapply(fl, function(f) stock.n(om) * gtg_crt[[f]][, keep]))
+    discards.n(om)[] <- 0
+    catch.n(om) <- landings.n(om)
+  }
   landings(om) <- computeLandings(om)
   discards(om) <- computeDiscards(om)
   catch(om) <- computeCatch(om)
 
-  keep <- ac(yrs[3]:yrs[ny])
   f_fleet <- FLQuants(lapply(f_fleet, function(x) x[, keep]))
   fapic <- FLQuants(lapply(fapic, function(x) x[, keep]))
 
@@ -277,7 +293,8 @@ build_om <- function(sp, fishery, nsim = 100, effort = NULL, sigmaQ = 0,
     gtg_out <- list(G = G, spr = spr, fapic_full = fapic_full, years_full = yrs, refpts = gtg_rp,
                     refpts_flbrp = FLPar(Fmsy = an(pts[1]), Bmsy = bmsy, MSY = an(FLBRP::refpts(eq)["msy", "yield"]),
                                          B0 = an(FLBRP::refpts(eq)["virgin", "ssb"])),
-                    cwt = FLQuants(lapply(gtg_cwt, function(x) x[, keep])))
+                    cwt = FLQuants(lapply(gtg_cwt, function(x) x[, keep])),
+                    crt = FLQuants(lapply(gtg_crt, function(x) x[, keep])))
   }
 
   structure(list(
@@ -328,6 +345,10 @@ build_oms <- function(species_list, fishery, nsim = 100, oms = NULL, ...) {
 #' Partial Baranov catch of each fleet from fleet F-at-age, total Z and
 #' numbers-at-age of the operating model:
 #' \eqn{C_{f,a,y} = N_{a,y}\,F_{f,a,y}/Z_{a,y}\,(1 - e^{-Z_{a,y}})}.
+#' With growth morphs (`gtg`), catch at age is the morphs' catch from their
+#' sub-annual steps, per number at age at the start of the year, times
+#' numbers at age: annual Baranov with the survival-equivalent F would put too
+#' much catch on fast-growing ages whose selectivity rises within the year.
 #'
 #' @param om a `floss_om`.
 #' @param type `"wt"` (catch weight, t) or `"n"` (catch-at-age, numbers).
@@ -340,7 +361,8 @@ catch_fleet <- function(om, type = c("wt", "n")) {
   surv <- stock.n(stk) * (1 - exp(-z)) / z
   fl <- names(om$f_fleet)
   out <- lapply(fl, function(f) {
-    cn <- surv * om$f_fleet[[f]]
+    # with growth morphs: the morphs' catch per number at age (see build_om); else Baranov by fleet
+    cn <- if (!is.null(om$gtg$crt)) stock.n(stk) * om$gtg$crt[[f]] else surv * om$f_fleet[[f]]
     if (type == "n") return(cn)
     cw <- if (!is.null(om$gtg)) om$gtg$cwt[[f]] else catch.wt(stk)
     quantSums(cn * cw)

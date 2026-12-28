@@ -18,4 +18,8 @@ catch_fleet(om, type = c("wt", "n"))
 Partial Baranov catch of each fleet from fleet F-at-age, total Z and
 numbers-at-age of the operating model:
 \eqn{C_{f,a,y} = N_{a,y}\,F_{f,a,y}/Z_{a,y}\,(1 - e^{-Z_{a,y}})}.
+With growth morphs (\code{gtg}), catch at age is the morphs' catch from their
+sub-annual steps, per number at age at the start of the year, times
+numbers at age: annual Baranov with the survival-equivalent F would put too
+much catch on fast-growing ages whose selectivity rises within the year.
 }

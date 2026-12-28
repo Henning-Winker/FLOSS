@@ -137,6 +137,10 @@ sample_survey <- function(om, oem, iters = 1:10) {
   g <- floss_gears(om, oem)$survey
   n <- FLRef::survey_n_gear(stk, g, years = yrs, timing = sv$timing)
   b <- quantSums(n * stock.wt(stk)[, yrs])
+  if (!is.null(om$gtg)) {                        # selected biomass from the growth morphs (see gtg_survey_at)
+    at <- gtg_survey_at(om, g, iters, yrs, sv$timing %||% 0)
+    for (j in seq_along(iters)) for (y in yrs) b[, y, , , , j] <- at[[j]][[y]]$b
+  }
   signal <- b
   if (!is.null(sv$q_step)) {                     # artefact: catchability step
     yy <- yrs[an(yrs) >= sv$q_step[1]]
@@ -171,12 +175,66 @@ sample_lfd <- function(om, oem, iters = 1:10) {
   sv <- oem$survey
   if (!is.null(sv) && isTRUE(sv$lfd)) {
     yrs <- year_window(stk, sv$years)
-    n <- FLRef::survey_n_gear(stk, gears$survey, years = yrs, timing = sv$timing)
-    d <- lfd_df(FLRef::lfd.sim(n, gears$survey, scale = FALSE), om$species$species, "survey")
+    if (!is.null(om$gtg)) {
+      d <- gtg_survey_lfd(om, gears$survey, iters, yrs, sv$timing %||% 0)
+    } else {
+      n <- FLRef::survey_n_gear(stk, gears$survey, years = yrs, timing = sv$timing)
+      d <- lfd_df(FLRef::lfd.sim(n, gears$survey, scale = FALSE), om$species$species, "survey")
+    }
     d$season <- survey_season(oem)
     out <- c(out, list(d[, lfd_cols]))
   }
   do.call(rbind, out)
+}
+
+# survey numbers at age and age-length keys from the growth morphs at the survey's timing: the morph composition
+# within each age (fished down for large morphs) and the survey's selectivity at length, so that survey lengths and
+# the survey index follow the morph dynamics as the fleets' samples do. Returns, by iteration and year, the selected
+# numbers at age (n), the age-length keys (K: age x length, rows sum to 1) and the selected biomass (b).
+gtg_survey_at <- function(om, g, iters, yrs, timing) {
+  G <- om$gtg$G; lh <- om$species$lh; stk <- om$stock
+  lens <- as.numeric(colnames(g$condALK)); bin <- if (length(lens) > 1) diff(lens)[1] else 1
+  sl <- as.numeric(g$sel_len)
+  if (length(sl) != length(lens)) stop("survey gear: sel_len and condALK lengths differ")
+  Lt <- G$len(G$ages + timing); sd <- pmax(G$cv_res * Lt, 1e-3)
+  wscale <- G$w_beg[1, ncol(G$w_beg)] / (lh$a * G$len(G$ages)[1, ncol(G$w_beg)]^lh$b)
+  wl <- wscale * lh$a * (lens + bin / 2)^lh$b
+  P <- lapply(seq_along(G$ages), function(a) {
+    x <- stats::pnorm(outer(Lt[, a], lens + bin, "-") / -sd[, a]) - stats::pnorm(outer(Lt[, a], lens, "-") / -sd[, a])
+    sweep(x, 2, sl, `*`)                                   # morph x length, selected
+  })
+  z <- harvest(stk) + m(stk)
+  lapply(seq_along(iters), function(j) {
+    i <- iters[j]
+    Fy <- sapply(G$fleets, function(f) c(om$gtg$fapic_full[[f]][, , , , , i]))
+    l <- gtg_track(G, matrix(Fy, ncol = length(G$fleets), dimnames = list(NULL, G$fleets)))$l
+    stats::setNames(lapply(yrs, function(y) {
+      yi <- match(as.character(y), as.character(om$gtg$years_full))
+      w <- sweep(l[, , yi], 2, pmax(colSums(l[, , yi]), 1e-300), "/")    # morph composition within age
+      Kr <- t(vapply(seq_along(G$ages), function(a) as.numeric(w[, a] %*% P[[a]]), numeric(length(lens))))
+      sa <- rowSums(Kr)                                                  # selected fraction at age
+      Na <- c(stock.n(stk)[, ac(y), , , , i]) * exp(-c(z[, ac(y), , , , i]) * timing)
+      list(n = Na * sa, K = Kr / ifelse(sa > 0, sa, 1), b = sum(Na * as.numeric(Kr %*% wl)))
+    }), yrs)
+  })
+}
+
+# two-stage survey length samples (ages, then lengths) from the morph-based survey keys
+gtg_survey_lfd <- function(om, g, iters, yrs, timing) {
+  at <- gtg_survey_at(om, g, iters, yrs, timing)
+  lens <- round(as.numeric(colnames(g$condALK)) * 10)
+  rows <- list()
+  for (j in seq_along(iters)) for (y in yrs) {
+    x <- at[[j]][[y]]
+    if (sum(x$n) <= 0) next
+    an <- stats::rmultinom(1, max(g$ess_age, 1), x$n)[, 1]
+    pl <- as.numeric((an / sum(an)) %*% x$K)
+    ln <- stats::rmultinom(1, g$ess_len, pl)[, 1]
+    k <- ln > 0
+    rows[[length(rows) + 1]] <- data.frame(species = om$species$species, iter = as.integer(iters[j]),
+                                           year = as.integer(y), source = "survey", len_mm = lens[k], n = as.integer(ln[k]))
+  }
+  do.call(rbind, rows)
 }
 
 lfd_cols <- c("species", "iter", "year", "season", "source", "len_mm", "n")
