@@ -58,3 +58,23 @@ test_that("gtg_brp reproduces the OM's morph reference points and responds to st
   expect_lt(c(hi["BmsyB0"]), c(lo["BmsyB0"]))
   expect_equal(c(gtg_brp(sp, h = 0.6, R0 = 1000)["Bmsy"]), 1000 * c(lo["Bmsy"]), tolerance = 1e-6)
 })
+
+test_that("with growth morphs, fleet catch at age and survey keys follow the morph dynamics", {
+  fs <- load_fishery("reef_3fleets")
+  sp <- load_species("siganus_sutor"); sp$lh$sigR <- 0.01
+  om <- build_om(sp, fs, nsim = 1, gtg = gtg_settings(n = 7))
+  i <- 1; yi <- match("2015", as.character(om$gtg$years_full))
+  cm <- FLOSS:::gtg_catch_morph(om, i)
+  cn <- catch_fleet(om, "n")
+  Fy <- sapply(names(cm), function(f) c(om$gtg$fapic_full[[f]]))
+  Nm <- colSums(FLOSS:::gtg_track(om$gtg$G, matrix(Fy, ncol = length(cm), dimnames = list(NULL, names(cm))))$l[, , yi])
+  for (f in names(cm)) {     # catch per number at age as in the morphs
+    expect_equal(c(cn[[f]][, "2015", , , , i]) / c(stock.n(om$stock)[, "2015", , , , i]),
+                 apply(cm[[f]][, , yi], 2, sum) / Nm, tolerance = 1e-8, ignore_attr = TRUE)
+  }
+  expect_equal(c(catch.n(om$stock)[, "2015"]), c(Reduce(`+`, cn)[, "2015"]), tolerance = 1e-8, ignore_attr = TRUE)
+  g <- FLOSS:::floss_gears(om, oem_settings(fs))$survey
+  at <- FLOSS:::gtg_survey_at(om, g, 1, "2015", 0)[[1]][["2015"]]
+  expect_equal(unname(rowSums(at$K)[at$n > 0]), rep(1, sum(at$n > 0)), tolerance = 1e-10)
+  expect_gt(at$b, 0)
+})
