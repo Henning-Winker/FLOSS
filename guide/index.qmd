@@ -1,0 +1,105 @@
+---
+title: "FLOSS user guide"
+pagetitle: "FLOSS user guide"
+title-block-style: none
+toc: false
+code-tools: false
+page-layout: full
+body-classes: home
+---
+
+```{=html}
+<div class="marine-hero">
+  <div class="marine-copy">
+    <div class="marine-family">Operating models and sampling</div>
+    <h1 class="marine-title">FLOSS: simulated fisheries with a known truth</h1>
+    <p>Build multi-fleet, multi-species operating models in FLR and generate the data such fisheries produce: catch,
+       effort, CPUE, surveys, length frequencies and biological samples.</p>
+    <div class="marine-actions">
+      <a class="marine-start" href="om/index.html"><i class="bi bi-play-fill"></i> Start: building an operating model</a>
+      <a class="marine-link" href="https://github.com/Henning-Winker/FLOSSApp"><i class="bi bi-window"></i> FLOSSApp</a>
+    </div>
+  </div>
+  <img class="marine-art" src="images/marine-banner.webp" alt="">
+</div>
+<div class="lcards">
+  <a class="lcard" href="https://github.com/Henning-Winker/FLOSS"><span class="lcard-icon"><i class="bi bi-github"></i></span>
+    <span><span class="lcard-title">FLOSS on GitHub</span><span class="lcard-text">The R package: source, issues, installation</span></span></a>
+  <a class="lcard" href="https://github.com/Henning-Winker/FLOSSApp"><span class="lcard-icon"><i class="bi bi-window"></i></span>
+    <span><span class="lcard-title">FLOSSApp</span><span class="lcard-text">Shiny app: the same steps without code, for training</span></span></a>
+  <a class="lcard" href="https://henning-winker.github.io/FLOSS/articles/floss-03-teaching.html"><span class="lcard-icon"><i class="bi bi-mortarboard"></i></span>
+    <span><span class="lcard-title">Teaching scenarios</span><span class="lcard-text">Predict the response, then spot the warning flags</span></span></a>
+  <a class="lcard" href="https://henning-winker.github.io/FLacc/"><span class="lcard-icon"><i class="bi bi-graph-up"></i></span>
+    <span><span class="lcard-title">FLacc user guide</span><span class="lcard-text">Assess the simulated data with an integrated model</span></span></a>
+</div>
+```
+
+FLOSS (FL Operating model & Sampling Simulator) answers two questions in turn. *What happens to the stocks?* An
+age-structured **operating model** (OM) for each species, driven by the effort of several fleets, gives the true
+history. *What would we see of it?* An **observation model** samples that history the way a monitoring programme does,
+with errors, gaps and biases you choose. Because the truth is known, the data can be used to train analysts and to test
+assessment methods.
+
+* **Operating model**: fleets with shared effort and effort creep; species with life history, a target MSY, and
+  selectivity and catchability by fleet; stochastic recruitment; optional growth morphs.
+* **Observation data**: catch and effort, CPUE with autocorrelated errors, a survey, two-stage length samples by
+  season, and biological samples (length, age, weight, maturity).
+* **Hand-over**: one dataset per iteration as csv, Excel or FLR objects, with a separate answer key.
+
+## How FLOSS works
+
+Every step is a plain R function and every result an object you can print and plot. `build_oms()` turns a fishery and
+its species into operating models; `sample_data()` turns operating models and sampling settings into data.
+
+![The FLOSS workflow: inputs, simulation and outputs (dashed: optional). Numbers are the steps of FLOSSApp, which calls
+the same functions.](images/floss-workflow.svg){fig-alt="Workflow diagram: inputs on the left (fishery, species, sampling design, optional treatment), the simulation in the middle with effort and fishing mortality, the operating model and the observation model, and outputs on the right (true status, response to the treatment, datasets, assessment of the data)."}
+
+## How the guide is organised
+
+| Tab | Pages | What you learn |
+|---|---|---|
+| [Operating model](om/index.qmd) | fishery, species, building and checking, growth morphs | the elements of an OM and where each choice goes; the plots that check it |
+| [Observation data](data/index.qmd) | catch, effort and indices; lengths; biology; truth and export | how each data type is generated, and what each setting does to it |
+| [Worked examples](examples/index.qmd) | the reef emperor; a two-gear grouper fishery from scratch | complete scripts from specification to exported data |
+| [Reference](reference/index.qmd) | | functions by task |
+
+Each page runs top to bottom in R and uses FLOSS's own functions wherever there is one, so any chunk can be copied into
+a session as it is. The equations are in the
+[methods appendix](https://henning-winker.github.io/FLOSS/articles/floss-05-methods.html).
+
+## Installation
+
+```{r}
+#| eval: false
+install.packages(c("FLCore", "ggplotFL", "FLBRP", "FLasher", "FLife", "FLRef"),
+                 repos = c("https://flr.r-universe.dev", "https://cloud.r-project.org"))
+remotes::install_github("Henning-Winker/FLOSS")
+```
+
+## A simulation in three objects
+
+```{r}
+library(FLOSS)
+fy  <- load_fishery("reef_3fleets")                                 # the fishery: fleets, years, effort
+om  <- build_om(load_species("lethrinus_mahsena"), fy, nsim = 20)   # the operating model: the truth
+dat <- sample_data(om, reef_oem(), iters = 1:5, seed = 1)           # the observation data: 5 datasets
+dat
+```
+
+::: {layout-ncol=2}
+
+```{r}
+#| fig-height: 5
+#| fig-width: 6
+#| fig-cap: "The truth: one operating model, 20 iterations"
+plot_om(om)
+```
+
+```{r}
+#| fig-height: 5
+#| fig-width: 6
+#| fig-cap: "What is observed: indices of the first dataset (dashed: the truth)"
+plot_obs(dat, what = "index", truth = TRUE)
+```
+
+:::

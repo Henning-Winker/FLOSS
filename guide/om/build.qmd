@@ -1,0 +1,131 @@
+---
+title: "Building and checking"
+subtitle: "From specifications to a true stock, and the plots to look at before sampling it"
+---
+
+```{r}
+#| message: false
+library(FLOSS)
+library(ggplot2)
+```
+
+```{r}
+fy <- load_fishery("reef_3fleets")
+om <- build_om(load_species("lethrinus_mahsena"), fy, nsim = 50)
+om
+```
+
+`nsim` is the number of iterations. Each is one possible history of the same stock: same biology and fishery, different
+recruitment and effort noise. Each can become one dataset. Twenty are enough to design an example; use 100 or more for
+a simulation test.
+
+| Argument of `build_om()` | Default | Meaning |
+|---|---|---|
+| `nsim` | 100 | iterations |
+| `ar1` | `FALSE` | autocorrelated recruitment deviations, with the species' `rho` |
+| `sigmaQ` | 0 | species-specific catchability noise, on top of the shared effort noise |
+| `seed` | the fishery's | random numbers; species differ but are reproducible |
+| `gtg` | `NULL` | growth morphs ([next page](morphs.qmd)) |
+| `treatment` | `NULL` | one change from a given year ([teaching scenarios](https://henning-winker.github.io/FLOSS/articles/floss-03-teaching.html)) |
+
+`build_oms()` does the same for several species with one shared effort realisation.
+
+## What is in the object
+
+| Element | Content |
+|---|---|
+| `om$stock` | `FLStockR`: numbers, F, weights, maturity and M at age, with reference points in `om$stock@refpts` |
+| `om$sr` | the Beverton-Holt stock-recruitment relationship |
+| `om$fapic`, `om$f_fleet` | apical F and F at age by fleet (`FLQuants`) |
+| `om$effort`, `om$efficiency` | nominal effort and efficiency by fleet |
+| `om$species`, `om$fishery` | the specifications it was built from |
+
+They are standard FLR objects, so FLCore, FLBRP, FLRef and mse functions work on them directly:
+
+```{r}
+om$stock@refpts
+ssb(om$stock)[, ac(2021:2025), , , , 1]
+catch_fleet(om)$linefish[, ac(2021:2025), , , , 1]       # catch of one fleet, t
+```
+
+## Checks before sampling
+
+### Does the history look as intended?
+
+```{r}
+#| fig-height: 6
+plot_om(om)
+```
+
+The stock should start near its unfished level, and the last years should show the status you want the data to carry.
+
+### Who fishes, and when?
+
+```{r}
+#| fig-height: 3.4
+plot_fleets(om)
+plot_fleets(om, what = "catch")
+```
+
+F relative to $F_{MSY}$ by fleet (top) and the catch (bottom). Compare the two: a dome-shaped gear can take much of the
+catch at a moderate F.
+
+### Is the stock at equilibrium?
+
+```{r}
+#| fig-height: 5
+plot_eq(om)
+```
+
+The curves are where the stock would settle if fished at each level for a long time; the points are the simulated years.
+While a stock is fished down, catches lie above the curve, because accumulated biomass is being removed. Methods that
+assume equilibrium are tested by exactly these years.
+
+### How variable is recruitment?
+
+```{r}
+#| fig-height: 4
+plot_srr(om)
+```
+
+### What does each fleet see?
+
+```{r}
+#| fig-height: 5
+plot_ssb_vb(om)
+```
+
+CPUE and length samples follow the part of the stock a gear can catch, its vulnerable biomass, not the spawning biomass.
+Where the two diverge, a perfect index from that gear is still a poor index of spawners.
+
+## Tuning
+
+Change one thing at a time and compare. To fish the emperor harder, scale its catchability; the fishery and the other
+species stay as they are:
+
+```{r}
+sp <- load_species("lethrinus_mahsena")
+sp$relq <- lapply(sp$relq, function(q) 1.5 * q)
+om_hard <- build_om(sp, fy, nsim = 50)
+both <- rbind(cbind(run = "as shipped", status_table(om, summary = TRUE)),
+              cbind(run = "relq x 1.5", status_table(om_hard, summary = TRUE)))
+both[, c("run", "B_Bmsy", "F_Fmsy")]
+```
+
+```{r}
+#| fig-height: 3.6
+med <- function(o, run) data.frame(run = run, year = as.numeric(dimnames(o$stock)$year),
+  B_Bmsy = apply(matrix(c(ssb(o$stock)), ncol = 50), 1, median) / c(o$stock@refpts["Bmsy"])[1])
+ggplot(rbind(med(om, "as shipped"), med(om_hard, "relq x 1.5")), aes(year, B_Bmsy, colour = run)) +
+  geom_hline(yintercept = 1, linetype = 2, colour = "grey50") + geom_line(linewidth = 1) +
+  scale_colour_manual(values = c("#0A5F78", "#B0402A")) +
+  labs(x = "Year", y = "SSB / Bmsy (median)", colour = NULL) + theme_bw() + theme(legend.position = "bottom")
+```
+
+::: {.callout-tip}
+## Check
+Status in the last year, catch by fleet, and the spread between iterations. If all iterations look alike, every dataset
+teaches the same lesson; if they spread over all of the Kobe plot, no single dataset represents the scenario.
+:::
+
+With the truth in place, the next tab [generates the observation data](../data/index.qmd).

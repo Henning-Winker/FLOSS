@@ -1,0 +1,96 @@
+project:
+  type: website
+  output-dir: ../docs/guide      # GitHub Pages serves /docs: https://henning-winker.github.io/FLOSS/guide/
+  execute-dir: project
+  render:
+    - "*.qmd"
+    - "om/*.qmd"
+    - "data/*.qmd"
+    - "examples/*.qmd"
+    - "reference/*.qmd"
+
+execute:
+  freeze: auto                   # re-run a page only when its source changes
+  echo: true
+  warning: false
+  message: false
+
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: "#>"
+    fig.align: center
+    dpi: 96
+
+website:
+  title: "FLOSS user guide"
+  description: "Operating models and observation data for multi-fleet, multi-species fisheries in FLR"
+  site-url: https://henning-winker.github.io/FLOSS/guide
+  repo-url: https://github.com/Henning-Winker/FLOSS
+  repo-subdir: guide
+  repo-actions: [source, issue]
+  page-navigation: true
+  reader-mode: true
+  search:
+    location: navbar
+    type: overlay
+  navbar:
+    left:
+      - text: "Start"
+        href: index.qmd
+      - text: "Operating model"
+        href: om/index.qmd
+      - text: "Observation data"
+        href: data/index.qmd
+      - text: "Worked examples"
+        href: examples/index.qmd
+      - text: "Reference"
+        href: reference/index.qmd
+      - text: "FLOSS website"
+        href: https://henning-winker.github.io/FLOSS/
+    right:
+      - icon: github
+        href: https://github.com/Henning-Winker/FLOSS
+  sidebar:
+    - id: om
+      title: "Building an operating model"
+      contents:
+        - om/index.qmd
+        - om/fishery.qmd
+        - om/species.qmd
+        - om/build.qmd
+        - om/morphs.qmd
+    - id: data
+      title: "Generating observation data"
+      contents:
+        - data/index.qmd
+        - data/indices.qmd
+        - data/lengths.qmd
+        - data/biology.qmd
+        - data/export.qmd
+    - id: examples
+      title: "Worked examples"
+      contents:
+        - examples/index.qmd
+        - examples/emperor.qmd
+        - examples/grouper.qmd
+    - id: reference
+      title: "Reference"
+      contents:
+        - reference/index.qmd
+  page-footer:
+    left: "FLOSS user guide · Henning Winker"
+    right: "Built with [Quarto](https://quarto.org)"
+
+format:
+  html:
+    theme: [cosmo, styles.scss]
+    toc: true
+    toc-depth: 3
+    number-sections: false
+    code-fold: false
+    code-tools: true
+    code-overflow: wrap
+    fig-width: 8
+    fig-height: 4.8
+    html-math-method: mathml

@@ -1,0 +1,89 @@
+---
+title: "Reef emperor: a test data set"
+subtitle: "Three fleets, a survey and growth morphs, for testing an integrated assessment"
+---
+
+```{r}
+#| message: false
+library(FLOSS)
+library(ggplot2)
+```
+
+**Purpose.** One stock with catch from the start of the fishery, a survey, and recent length samples from three gears: a
+typical data-moderate case, to be fitted with FLacc or FLicc and compared with the truth.
+
+## Operating model
+
+The data will be used with length-based models, so the OM has growth morphs:
+
+```{r}
+fy <- load_fishery("reef_3fleets")
+sp <- load_species("lethrinus_mahsena")
+om <- build_om(sp, fy, nsim = 20, gtg = gtg_settings(n = 15, cv = 0.1))
+status_table(om, summary = TRUE)
+```
+
+```{r}
+#| fig-height: 6
+plot_om(om)
+```
+
+## Sampling
+
+```{r}
+oem <- oem_settings(fy,
+  tail        = c(traps = 5, gillnet = 10, linefish = 15),
+  effort_days = c(traps = 4000, gillnet = 1500, linefish = 3000),
+  cpue_rho    = c(traps = 0.3, gillnet = 0.3, linefish = 0.6),
+  lfd_ess_age = c(traps = 50, gillnet = 50, linefish = 80),
+  lfd_ess_len = c(traps = 400, gillnet = 400, linefish = 800),
+  survey      = survey_settings(years = c(2001, 2025), cv = 0.2, ess_age = 50, ess_len = 500))
+dat <- sample_data(om, oem, iters = 1:10, seed = 26)
+```
+
+```{r}
+#| fig-height: 4.2
+plot_availability(dat)
+```
+
+## Look at the data
+
+Pretend not to know the truth:
+
+```{r}
+#| fig-height: 4.4
+plot_obs(dat, what = "index")
+```
+
+```{r}
+#| fig-height: 5
+plot_lfd(dat, type = "ridge", source = c("linefish", "survey"), cohorts = TRUE)
+```
+
+Then compare the survey with the true spawning biomass of the same iteration, both relative to their means:
+
+```{r}
+s  <- dat$survey[dat$survey$iter == 1, ]
+b  <- c(ssb(om$stock)[, ac(s$year), , , , 1])
+cmp <- rbind(data.frame(year = s$year, what = "survey index", value = s$index / mean(s$index)),
+             data.frame(year = s$year, what = "true SSB", value = b / mean(b)))
+```
+
+```{r}
+#| fig-height: 3.6
+ggplot(cmp, aes(year, value, colour = what)) + geom_line(linewidth = 0.9) + geom_point() +
+  scale_colour_manual(values = c("#0A5F78", "grey40")) +
+  labs(x = "Year", y = "Relative to the mean", colour = NULL) + theme_bw() + theme(legend.position = "bottom")
+```
+
+## Export
+
+```{r}
+out <- export_data(dat, file.path(tempdir(), "emperor"), format = c("csv", "rds"), answer_key = TRUE)
+list.files(file.path(out, "iter_01"))
+flr <- as_flr(dat, iter = 1)
+names(flr)
+```
+
+The [emperor page of the FLacc guide](https://henning-winker.github.io/FLacc/data-moderate/emperor.html) assesses a stock
+of this kind and compares the estimates with the truth.

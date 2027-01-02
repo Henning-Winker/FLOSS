@@ -1,0 +1,97 @@
+---
+title: "Biological samples"
+subtitle: "Length, age, weight and maturity of single fish; age-length keys and catch at age"
+---
+
+```{r}
+#| message: false
+library(FLOSS)
+library(ggplot2)
+```
+
+```{r}
+fy <- load_fishery("reef_3fleets")
+om <- build_om(load_species("lethrinus_mahsena"), fy, nsim = 10)
+dat <- sample_data(om, reef_oem(), iters = 1, seed = 1)
+head(dat$bio, 4)
+```
+
+One row per fish. `age` is missing when the fish was measured but not aged.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `bio_n` | 100 | fish per fleet and year |
+| `bio_age_scheme` | `"random"` | age a random share (`bio_p_aged`), or `"stratified"`: at most `bio_n_per_bin` fish per length bin |
+| `age_cv`, `bio_age_bias` | 0.1, 0 | ageing error and ageing bias |
+| `wt_cv` | 0.1 | weighing error |
+
+## Growth, weight and maturity
+
+```{r}
+#| fig-height: 4.2
+plot_bio(dat, what = "age_length", truth = TRUE)
+```
+
+The dashed line is the true growth curve. Traps and gillnet catch young fish only. Of the young ages, the linefish catch
+mainly the fast growers, which lie above the curve. A growth curve fitted to one gear's samples therefore describes the
+fish it caught, not the stock.
+
+::: {layout-ncol=2}
+
+```{r}
+#| fig-width: 6
+plot_bio(dat, what = "length_weight", by = "aggregate")
+```
+
+```{r}
+#| fig-width: 6
+plot_bio(dat, what = "maturity", by = "aggregate")
+```
+
+:::
+
+## Which fish to age
+
+The same number of fish sampled; otoliths read from a random half or from at most five fish per length bin:
+
+```{r}
+d_str <- sample_data(om, reef_oem(bio_age_scheme = "stratified", bio_n_per_bin = 5), iters = 1, seed = 1)
+aged <- rbind(cbind(scheme = "random half", dat$bio), cbind(scheme = "five per length bin", d_str$bio))
+aged <- aged[aged$source == "linefish" & aged$year == 2025, ]
+aged$status <- ifelse(is.na(aged$age), "measured only", "aged")
+```
+
+```{r}
+#| fig-height: 3.4
+ggplot(aged, aes(len_mm / 10, fill = status)) + geom_histogram(binwidth = 3, boundary = 0, colour = "white") +
+  facet_wrap(~scheme) + scale_fill_manual(values = c(aged = "#0A5F78", `measured only` = "grey80")) +
+  labs(x = "Length (cm)", y = "Linefish sampled in 2025", fill = NULL) + theme_bw() + theme(legend.position = "bottom")
+table(aged$scheme, aged$status)
+```
+
+The stratified scheme covers the tails of the length distribution with fewer otoliths. The price: aged fish are no longer
+a random sample, so their age composition must be computed through the key.
+
+## Age-length key and catch at age
+
+```{r}
+#| fig-height: 4.2
+plot_bio(dat, what = "alk", source = "linefish")
+```
+
+`alk_obs()` returns the key as a table and `caa_obs()` applies it to the length samples, here raised to the reported
+catch:
+
+```{r}
+alk <- alk_obs(dat, "Lethrinus mahsena", source = "linefish", prop = TRUE)
+round(alk[seq(1, nrow(alk), by = 3), 1:8], 2)
+caa <- caa_obs(dat, "Lethrinus mahsena", source = "linefish", raise = "catch")
+```
+
+```{r}
+#| fig-height: 4.2
+plot_caa(caa)
+```
+
+Strong year classes should appear as diagonals. Here they are faint: ageing error, few otoliths per year and a key pooled
+over years smear them. `alk = "annual"` uses a key for each year, at the price of more unassigned lengths.
