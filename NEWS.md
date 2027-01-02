@@ -1,3 +1,11 @@
+# FLOSS 0.6.2
+
+* With growth morphs (`gtg`), catch at age by fleet (`catch_fleet()`, the FLStock `catch.n`), the ages of the length
+  and age samples, the survey length samples and the survey index all follow the morphs' monthly dynamics (#6). Before,
+  the ages came from an annual catch equation while the lengths came from the morphs, which put too much catch on
+  fast-growing ages whose selectivity rises within the year (rabbitfish age 0: 51% instead of 45% of the trap catch).
+  Results of simulations with morph OMs change, most for fast-growing species.
+
 # FLOSS (development): FLicc inputs
 
 * `flicc_inputs()`, `write_flicc()` and `export_data(format = "flicc")`: FLicc-ready inputs per species. Length
