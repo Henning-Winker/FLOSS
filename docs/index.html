@@ -96,7 +96,8 @@
 <div class="page-header"><h1 id="floss-">FLOSS <img src="https://img.shields.io/badge/status-v0.6.1%20prototype-orange" align="right"><a class="anchor" aria-label="anchor" href="#floss-"></a>
 </h1></div>
 <p><strong>FL Operating model &amp; Sampling Simulator</strong></p>
-<p><strong>Guide and documentation: <a href="https://henning-winker.github.io/FLOSS/" class="uri">https://henning-winker.github.io/FLOSS/</a></strong> (<a href="https://henning-winker.github.io/FLOSS/articles/floss-00-how-it-works.html">How it works</a> · <a href="https://henning-winker.github.io/FLOSS/articles/floss-02-user-guide.html">User guide</a> · <a href="https://henning-winker.github.io/FLOSS/articles/floss-03-teaching.html">Teaching scenarios</a> · <a href="https://henning-winker.github.io/FLOSS/reference/index.html">Functions</a>)</p>
+<p><strong>User guide: <a href="https://henning-winker.github.io/FLOSS/guide/">https://henning-winker.github.io/FLOSS/guide/</a></strong> (operating models and observation data, step by step)</p>
+<p><strong>Website: <a href="https://henning-winker.github.io/FLOSS/" class="uri">https://henning-winker.github.io/FLOSS/</a></strong> (<a href="https://henning-winker.github.io/FLOSS/articles/floss-00-how-it-works.html">How it works</a> · <a href="https://henning-winker.github.io/FLOSS/articles/floss-02-user-guide.html">User guide</a> · <a href="https://henning-winker.github.io/FLOSS/articles/floss-03-teaching.html">Teaching scenarios</a> · <a href="https://henning-winker.github.io/FLOSS/reference/index.html">Functions</a>)</p>
 <p>FLOSS builds multi-fleet, multi-species age-structured operating models and the data such fisheries produce: catch and effort by fleet, CPUE, survey indices, length frequencies and biological samples (length, age, weight, maturity) with realistic sampling error. It is made for <strong>training</strong> (trainees analyse data from a fishery whose truth is known) and for <strong>trainers</strong> (generate example datasets in a few clicks, with an answer key).</p>
 <p>It builds on <a href="https://flr-project.org" class="external-link">FLR</a> (<code>FLCore</code>, <code>FLBRP</code>, <code>FLasher</code>, <code>FLife</code>) and <a href="https://github.com/flr/FLRef" class="external-link"><code>FLRef</code></a>.</p>
 <div class="section level2">
@@ -115,60 +116,13 @@ effort creep         catchability by fleet   truth + refpts           LFD, bio s
 <li>
 <strong>Species library.</strong> Four example reef species (<em>Siganus sutor</em>, <em>Lethrinus mahsena</em>, <em>Lutjanus bohar</em>, <em>Carcharhinus melanopterus</em>); users can copy, edit and save their own as plain YAML.</li>
 <li>
-<strong>Engine first.</strong> Everything runs from R scripts; the Shiny app (<code><a href="reference/run_app.html">run_app()</a></code>) only collects inputs and calls the same functions.</li>
+<strong>Engine first.</strong> Everything runs from R scripts; the Shiny app (<a href="https://github.com/Henning-Winker/FLOSSApp" class="external-link">FLOSSApp</a>) only collects inputs and calls the same functions.</li>
 </ul>
 </div>
 <div class="section level2">
 <h2 id="the-app">The app<a class="anchor" aria-label="anchor" href="#the-app"></a>
 </h2>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"shiny"</span>, <span class="st">"shinydashboard"</span>, <span class="st">"commonmark"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu">FLOSS</span><span class="fu">::</span><span class="fu"><a href="reference/run_app.html">run_app</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-<p>The app has the layout of the FLicc app: numbered steps in the left panel, sub-tabs on each page, a <em>Before you run</em> checklist with the <strong>Build operating model</strong> and <strong>Sample data</strong> buttons, and a status pill at the top.</p>
-<table class="table">
-<colgroup>
-<col width="50%">
-<col width="50%">
-</colgroup>
-<thead><tr class="header">
-<th>Step</th>
-<th>Sub-tabs</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td>Guide</td>
-<td>Start here, How it works, Sampling and size data, Warning flags, Truth and export, Settings explained</td>
-</tr>
-<tr class="even">
-<td>1 Fishery</td>
-<td>Fleets and effort (reef, one gear, or a <strong>new fishery</strong>: add gears one by one), Effort creep, Effort realisation</td>
-</tr>
-<tr class="odd">
-<td>2 Species</td>
-<td>Library (choose, add, save), Life history, Selectivity, Exploitation</td>
-</tr>
-<tr class="even">
-<td>3 Operating model</td>
-<td>Settings, Stock trends, Fleets, Equilibrium, Spawners vs vulnerable, Stock and recruitment</td>
-</tr>
-<tr class="odd">
-<td>4 Treatments</td>
-<td>Build, Predict, Reveal (prediction vs what happened, true response, length data)</td>
-</tr>
-<tr class="even">
-<td>5 Sampling</td>
-<td>Overview, Catch, Effort, CPUE, Survey, Length frequencies, Biological samples</td>
-</tr>
-<tr class="odd">
-<td>6 Export</td>
-<td>Datasets (zip of csv/xlsx with optional answer key), Settings (YAML)</td>
-</tr>
-<tr class="even">
-<td>7 True status</td>
-<td>Status, Trajectories, Kobe plot, Downloads (only when <strong>Hide truth</strong> is unticked)</td>
-</tr>
-</tbody>
-</table>
+<p>The Shiny app is a package of its own, <a href="https://github.com/Henning-Winker/FLOSSApp" class="external-link">FLOSSApp</a> (up to FLOSS 0.6.2 it was part of FLOSS): <code>FLOSSApp::run_app()</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
@@ -356,7 +310,7 @@ effort creep         catchability by fleet   truth + refpts           LFD, bio s
 </tr>
 <tr class="even">
 <td><strong>0.4</strong></td>
-<td>Shiny app <code><a href="reference/run_app.html">run_app()</a></code> in the FLicc layout: Guide, Fishery, Species, OM, Treatments (predict, reveal), Sampling, Export, True status; info tooltips (<code><a href="reference/floss_tip.html">floss_tip()</a></code>), Hide truth switch</td>
+<td>Shiny app <a href="https://github.com/Henning-Winker/FLOSSApp" class="external-link">FLOSSApp</a> in the FLicc layout: Guide, Fishery, Species, OM, Treatments (predict, reveal), Sampling, Export, True status; info tooltips (<code><a href="reference/floss_tip.html">floss_tip()</a></code>), Hide truth switch</td>
 </tr>
 <tr class="odd">
 <td><strong>0.4.1</strong></td>

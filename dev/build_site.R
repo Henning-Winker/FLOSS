@@ -11,3 +11,5 @@ for (f in list.files("docs", pattern = "\\.html$", recursive = TRUE, full.names 
   if (!identical(x, y)) writeLines(y, f)
 }
 file.create("docs/.nojekyll")
+# The user guide (guide/, Quarto) is rendered separately into docs/guide and is not touched by pkgdown:
+#   quarto render guide

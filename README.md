@@ -1,10 +1,12 @@
-# FLOSS <img src="https://img.shields.io/badge/status-v0.6.1%20prototype-orange" align="right"/>
+# FLOSS <img src="https://img.shields.io/badge/status-v0.7.0%20prototype-orange" align="right"/>
 
 **FL Operating model & Sampling Simulator**
 
-**Guide and documentation: <https://henning-winker.github.io/FLOSS/>**
+**User guide: <https://henning-winker.github.io/FLOSS/guide/>** (operating models and observation data, step by step)
+
+**Website: <https://henning-winker.github.io/FLOSS/>**
 ([How it works](https://henning-winker.github.io/FLOSS/articles/floss-00-how-it-works.html) ·
-[User guide](https://henning-winker.github.io/FLOSS/articles/floss-02-user-guide.html) ·
+[Course workflow](https://henning-winker.github.io/FLOSS/articles/floss-02-user-guide.html) ·
 [Teaching scenarios](https://henning-winker.github.io/FLOSS/articles/floss-03-teaching.html) ·
 [Functions](https://henning-winker.github.io/FLOSS/reference/index.html))
 
@@ -43,29 +45,19 @@ effort creep         catchability by fleet   truth + refpts           LFD, bio s
   *Lethrinus mahsena*, *Lutjanus bohar*, *Carcharhinus melanopterus*); users
   can copy, edit and save their own as plain YAML.
 * **Engine first.** Everything runs from R scripts; the Shiny app
-  (`run_app()`) only collects inputs and calls the same functions.
+  ([FLOSSApp](https://github.com/Henning-Winker/FLOSSApp)) only collects
+  inputs and calls the same functions.
 
 ## The app
 
+The Shiny app is a package of its own,
+[FLOSSApp](https://github.com/Henning-Winker/FLOSSApp) (up to FLOSS 0.6.2 it
+was part of FLOSS):
+
 ```r
-install.packages(c("shiny", "shinydashboard", "commonmark"))
-FLOSS::run_app()
+remotes::install_github("Henning-Winker/FLOSSApp")
+FLOSSApp::run_app()
 ```
-
-The app has the layout of the FLicc app: numbered steps in the left panel,
-sub-tabs on each page, a *Before you run* checklist with the **Build
-operating model** and **Sample data** buttons, and a status pill at the top.
-
-| Step | Sub-tabs |
-|---|---|
-| Guide | Start here, How it works, Sampling and size data, Warning flags, Truth and export, Settings explained |
-| 1 Fishery | Fleets and effort (reef, one gear, or a **new fishery**: add gears one by one), Effort creep, Effort realisation |
-| 2 Species | Library (choose, add, save), Life history, Selectivity, Exploitation |
-| 3 Operating model | Settings, Stock trends, Fleets, Equilibrium, Spawners vs vulnerable, Stock and recruitment |
-| 4 Treatments | Build, Predict, Reveal (prediction vs what happened, true response, length data) |
-| 5 Sampling | Overview, Catch, Effort, CPUE, Survey, Length frequencies, Biological samples |
-| 6 Export | Datasets (zip of csv/xlsx with optional answer key), Settings (YAML) |
-| 7 True status | Status, Trajectories, Kobe plot, Downloads (only when **Hide truth** is unticked) |
 
 ## Installation
 
@@ -75,10 +67,17 @@ Install the FLR packages from r-universe only, then FLOSS from GitHub:
 install.packages(c("FLCore", "ggplotFL", "FLBRP", "FLasher", "FLife", "FLRef"),
                  repos = "https://flr.r-universe.dev")
 remotes::install_github("Henning-Winker/FLOSS", build_vignettes = TRUE)
-install.packages(c("shiny", "shinydashboard", "commonmark"))   # for the app
+remotes::install_github("Henning-Winker/FLOSSApp")             # optional: the Shiny app
 ```
 
 ## Guides
+
+The [user guide](https://henning-winker.github.io/FLOSS/guide/) covers the
+fishery, species, operating model, each data type and the export, with plots
+and two worked examples. Its sources are in `guide/` (Quarto; not part of the
+installed package). To rebuild it after an edit: `quarto render guide`.
+
+The articles and teaching material ship with the package:
 
 ```r
 vignette("floss-02-user-guide", "FLOSS")          # if installed with build_vignettes = TRUE
@@ -169,10 +168,11 @@ plot_length_indicators(length_indicators(rt, "Lutjanus bohar"))
 
 | Version | Content |
 |---|---|
+| **0.7** | Shiny app moved to FLOSSApp; user guide on operating models and observation data |
 | **0.1** | Specs (fishery, species) with YAML library; OM engine reproducing the multi-gear reef example; shared effort and effort creep |
 | **0.2** | Sampling: catch, effort, CPUE (AR1 residuals), survey, two-stage length samples (FLRef `lfd.sim()`), biological samples (random or length-stratified ageing); observed ALK and catch-at-age; export with answer key; user guide |
 | **0.3** | Treatments with common random numbers; dynamics plots; length indicators, cohort lines, indicator dashboard; plantable artefacts with hidden answer key; optional basic fits; guide and teaching vignette |
-| **0.4** | Shiny app `run_app()` in the FLicc layout: Guide, Fishery, Species, OM, Treatments (predict, reveal), Sampling, Export, True status; info tooltips (`floss_tip()`), Hide truth switch |
+| **0.4** | Shiny app (now FLOSSApp) in the FLicc layout: Guide, Fishery, Species, OM, Treatments (predict, reveal), Sampling, Export, True status; info tooltips (`floss_tip()`), Hide truth switch |
 | **0.4.1** | Seasonal sampling by default (`season_design()`: balanced, fixed imbalance, shift, opportunistic, per fleet), `lfd_annual()`, `plot_seasons()`, Seasons tab in the app |
 | **0.4.2** | Gradual sampling shifts, change in sampling intensity (e.g. funding cut), randomly missing sampling years |
 | **0.5.7** | Appendix: methods and equations (effort, F by gear and species, MSY calibration, age-structured dynamics, treatments, sampling incl. two-stage length sampling and autocorrelated CPUE); Kobe trajectories; fix for JABBA3 masking |
