@@ -1,0 +1,93 @@
+---
+title: "Truth and export"
+subtitle: "The answer key, datasets to hand out, and FLR objects for assessment"
+---
+
+```{r}
+#| message: false
+library(FLOSS)
+library(ggplot2)
+```
+
+```{r}
+fy  <- load_fishery("reef_3fleets")
+oms <- build_oms(c("lethrinus_mahsena", "lutjanus_bohar"), fy, nsim = 20)
+dat <- sample_data(oms, reef_oem(), iters = 1:3, seed = 1)
+```
+
+## The truth
+
+What an assessment of each dataset should find:
+
+```{r}
+status_table(dat)
+```
+
+::: {layout-ncol=2}
+
+```{r}
+#| fig-width: 6
+#| fig-height: 5
+plot_truth(dat, species = "Lethrinus mahsena")
+```
+
+```{r}
+#| fig-width: 6
+#| fig-height: 5
+plot_kobe(oms, iters = 1:20)
+```
+
+:::
+
+## Files
+
+```{r}
+out <- export_data(dat, file.path(tempdir(), "reef_course"), format = c("csv", "rds"), answer_key = TRUE)
+list.files(out, recursive = TRUE)
+```
+
+| Argument | Meaning |
+|---|---|
+| `format` | `"csv"`, `"xlsx"` (needs writexl), `"rds"` (FLR objects), `"flicc"` (FLicc-ready tables); several at once |
+| `give` | `"data_lh"` includes the life-history parameters, `"data"` leaves them out |
+| `answer_key` | writes the truth to its own folder |
+| `aggregate` | adds catch and effort summed over fleets and species (for teaching) |
+| `zip` | one zip file |
+
+The true columns are not in the trainees' files:
+
+```{r}
+names(read.csv(file.path(out, "iter_01", "catch.csv")))
+```
+
+`settings.yaml` holds the fishery, species, sampling settings and seed, so the datasets can be made again.
+`read_dataset()` reads a folder back, and all plots of this guide work on it:
+
+```{r}
+#| fig-height: 4.4
+d1 <- read_dataset(file.path(out, "iter_01"))
+plot_obs(d1, "Lutjanus bohar")
+```
+
+## FLR objects
+
+`as_flr()` returns one species and iteration as FLR objects:
+
+```{r}
+f <- as_flr(dat, "Lethrinus mahsena", iter = 1)
+f
+```
+
+They go straight into the assessment packages:
+
+```{r}
+#| eval: false
+# FLicc: length data and life history
+stk <- FLicc::stocklen(f$lfd[c("gillnet", "linefish")], f$lhpar)
+# JABBA3: catch by fleet and the indices
+jb  <- JABBA3::jb3_data(f$catch, f$indices, stock = "emperor", auxiliary = f$effort)
+```
+
+The article [From FLOSS to FLicc](https://github.com/Henning-Winker/FLOSS/blob/main/inst/guide/floss-to-flicc.Rmd)
+covers the FLicc route step by step. The
+[FLacc user guide](https://henning-winker.github.io/FLacc/) uses FLOSS datasets for its data-moderate examples.

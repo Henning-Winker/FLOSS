@@ -1,0 +1,60 @@
+---
+title: "Growth morphs"
+subtitle: "When the length data will be analysed: gears select by length within a cohort"
+---
+
+```{r}
+#| message: false
+library(FLOSS)
+library(ggplot2)
+```
+
+Gears catch fish by length. Within a cohort the fast growers reach the selected lengths first and are fished first, so
+the survivors are not a random sample of the cohort (the Rosa Lee effect). A standard age-structured model removes all
+fish of an age at the same rate and misses this, which makes its length data too optimistic for length-based methods.
+
+With `gtg`, `build_om()` tracks groups of fish with different $L_\infty$ (morphs) through the fishing history of each
+cohort:
+
+```{r}
+fy <- load_fishery("reef_3fleets")
+sp <- load_species("lethrinus_mahsena")
+om_gtg <- build_om(sp, fy, nsim = 10, gtg = gtg_settings(n = 15, cv = 0.1))
+om_gtg
+```
+
+```{r}
+#| fig-height: 3.8
+plot_gtg_growth(om_gtg)
+```
+
+Line width is each morph's share of the recruits; the dashed line is the mean growth curve. Fishing then shifts the
+length at age in the stock and in each gear's catch:
+
+```{r}
+#| fig-height: 4.2
+plot_gtg_lenage(om_gtg)
+```
+
+The linefish take the fast growers of the young ages, so their catch lies above the population; traps and gillnet keep
+catching the slow growers of the older ages and lie below it.
+
+The morphs also give the true spawning potential ratio by year, the quantity length-based methods estimate:
+
+```{r}
+#| fig-height: 3.6
+plot_gtg_spr(om_gtg)
+```
+
+## When to use them
+
+| Purpose | Morphs |
+|---|---|
+| teaching dynamics, indices, catch | not needed |
+| length data fitted with FLicc, FLacc, LBSPR or LBB | yes, `n = 15` |
+| sampled ages and age-length keys | yes, if growth will be estimated from them |
+
+Building is slower with morphs; the sampling functions are the same. Selectivity treatments are not available with morphs in
+this version. The article
+[Growth morphs, seasonal length sampling and tuning](https://henning-winker.github.io/FLOSS/articles/floss-08-growth-morphs.html)
+has the details, the tuning to a target SPR and the equations.

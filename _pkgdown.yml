@@ -6,9 +6,12 @@ template:
 
 navbar:
   structure:
-    left: [intro, concept, guide, articles, reference, news]
+    left: [intro, userguide, concept, guide, articles, reference, news]
     right: [search, github]
   components:
+    userguide:
+      text: User guide
+      href: guide/index.html
     concept:
       text: Concept
       href: concept.html
@@ -20,7 +23,7 @@ navbar:
       menu:
       - text: How FLOSS works
         href: articles/floss-00-how-it-works.html
-      - text: User guide (four reef species, three fleets)
+      - text: Course workflow (four reef species, three fleets)
         href: articles/floss-02-user-guide.html
       - text: Teaching scenarios
         href: articles/floss-03-teaching.html
@@ -38,6 +41,9 @@ navbar:
         href: articles/floss-08-growth-morphs.html
       - text: "From FLOSS to FLicc: CSV tables, FLR objects, age-length keys and raising"
         href: articles/floss-09-floss-to-flicc.html
+      - text: -------
+      - text: FLOSSApp (Shiny app)
+        href: https://github.com/Henning-Winker/FLOSSApp
 
 articles:
 - title: Materials
@@ -51,11 +57,11 @@ articles:
   - floss-07-om-flife-flref
   - floss-01-reef-om
   - floss-08-growth-morphs
+  - floss-09-floss-to-flicc
 
 reference:
-- title: App and guides
+- title: Guides
   contents:
-  - run_app
   - floss_guide
   - floss_tip
 - title: Fishery
@@ -148,6 +154,9 @@ reference:
   - read_dataset
   - simulate_fishery
   - as_flr
+  - flicc_inputs
+  - write_flicc
+  - bio_alk
 - title: Sex-structured models
   contents:
   - lh_sex
@@ -162,6 +171,8 @@ reference:
   - refpts_fwd_sex
   - truth_sex
   - lfd_sex
+  - bio_sex
+  - alk_sample_sex
   - plot_om_sex
   - fapic_fudc
 - title: Growth-type groups

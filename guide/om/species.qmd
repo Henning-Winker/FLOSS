@@ -1,0 +1,134 @@
+---
+title: "Species"
+subtitle: "Life history, target MSY, selectivity and catchability by fleet"
+---
+
+```{r}
+#| message: false
+library(FLOSS)
+library(ggplot2)
+options(FLOSS.user_dir = file.path(tempdir(), "floss_user"))   # keep this guide's species out of your library
+```
+
+A species holds its biology and how each fleet meets it. Four reef species ship with FLOSS, with life histories from
+FishLife:
+
+```{r}
+species_library()[, c("id", "common_name", "msy", "source")]
+sp <- load_species("lethrinus_mahsena")
+sp
+```
+
+## Life history
+
+| Parameter | Meaning | Unit |
+|---|---|---|
+| `linf`, `k`, `t0` | von Bertalanffy growth | cm, per year, years |
+| `a`, `b` | weight at length, $W = aL^b$ | g, cm |
+| `lm`, `tm` | length and age at 50% maturity; `tm` is computed from `lm` when it is missing | cm, years |
+| `tmax` | maximum age, also the plus group | years |
+| `M` | natural mortality | per year |
+| `s` | steepness of the Beverton-Holt relationship | 0.2-1 |
+| `sigR`, `rho` | SD and autocorrelation of the recruitment deviations | log scale |
+
+Growth of the four species, with the length and age at maturity:
+
+```{r}
+sps <- lapply(species_library()$id, load_species)
+g <- do.call(rbind, lapply(sps, function(s) {
+  age <- seq(0, s$lh$tmax, by = 0.1)
+  data.frame(species = s$species, age = age, len = s$lh$linf * (1 - exp(-s$lh$k * (age - s$lh$t0))))
+}))
+m <- do.call(rbind, lapply(sps, function(s) data.frame(species = s$species, age = s$lh$tm, len = s$lh$lm)))
+```
+
+```{r}
+ggplot(g, aes(age, len)) + geom_line(linewidth = 0.9, colour = "#0A5F78") +
+  geom_point(data = m, size = 3, colour = "#B0402A") +
+  facet_wrap(~species, scales = "free") + labs(x = "Age (years)", y = "Length (cm)",
+    caption = "Point: 50% maturity") + theme_bw() + theme(strip.text = element_text(face = "italic"))
+```
+
+The point must lie on the curve: age and length at maturity are one piece of information, not two. Leave `tm = NA` and
+FLOSS keeps them consistent (`amat_from_lm()`).
+
+## Selectivity
+
+Selectivity is defined on **length**, in one of three shapes, and converted to age through growth:
+
+```{r}
+L <- seq(5, 70, by = 0.5)
+shapes <- list(
+  "logistic: L50, L95"              = selectivity("logistic", L50 = 30, L95 = 36),
+  "normal: Lpeak, sd"               = selectivity("normal", Lpeak = 35, sd = 6),
+  "dnormal: Lpeak, sd_left, sd_right" = selectivity("dnormal", Lpeak = 30, sd_left = 4, sd_right = 14))
+sel_len <- function(s, L) switch(s$type,
+  logistic = 1 / (1 + exp(-log(19) * (L - s$L50) / (s$L95 - s$L50))),
+  normal   = exp(-(L - s$Lpeak)^2 / (2 * s$sd^2)),
+  dnormal  = exp(-(L - s$Lpeak)^2 / (2 * ifelse(L < s$Lpeak, s$sd_left, s$sd_right)^2)))
+d <- do.call(rbind, lapply(names(shapes), function(n) data.frame(shape = n, len = L, sel = sel_len(shapes[[n]], L))))
+```
+
+```{r}
+#| fig-height: 3
+ggplot(d, aes(len, sel)) + geom_line(linewidth = 1, colour = "#0A5F78") + facet_wrap(~shape) +
+  labs(x = "Length (cm)", y = "Selectivity") + theme_bw()
+```
+
+Use a logistic curve for gears that keep the largest fish (hook and line, most surveys) and a dome for gears that let
+them escape or never meet them (traps, gillnets). The emperor's three gears, at length and converted to age:
+
+```{r}
+#| fig-height: 3.8
+FLRef::plot_sel_la(species_sel(sp), age_by = 2, len_by = 10)
+```
+
+Selectivity decides more than the shape of the length data. The same stock has a different yield curve under each gear:
+
+```{r}
+#| fig-height: 4.2
+plot_eq_selectivity(sp, sp$sel)
+```
+
+## Relative catchability
+
+`relq` sets how hard each fleet fishes this species per unit of effort, relative to its own $F_{MSY}$:
+
+```{r}
+unlist(sp$relq)
+```
+
+It is the main tuning parameter: multiply all values by 1.2 and the species is fished 20% harder throughout; change their
+proportions and the catch shifts between gears. The fishery's effort stays as it is, so the other species are not
+affected.
+
+## Your own species
+
+Give the life history, a target MSY, and one selectivity and one `relq` for **every** fleet of the fishery:
+
+```{r}
+gibbus <- species("Lutjanus gibbus", common_name = "Humpback red snapper",
+  lh  = list(linf = 45, k = 0.3, t0 = -0.1, a = 0.015, b = 3.05, lm = 25, tm = NA, tmax = 18,
+             M = 0.35, s = 0.7, sigR = 0.5, rho = 0.3),
+  msy = 400,
+  sel = list(traps    = selectivity("dnormal", Lpeak = 20, sd_left = 3, sd_right = 6),
+             gillnet  = selectivity("normal", Lpeak = 28, sd = 4),
+             linefish = selectivity("logistic", L50 = 26, L95 = 31)),
+  relq = c(traps = 0.3, gillnet = 0.4, linefish = 0.8))
+save_species(gibbus)                      # your own library (plain YAML)
+species_library()[, c("id", "msy", "source")]
+```
+
+```{r}
+#| fig-height: 3.8
+FLRef::plot_sel_la(species_sel(gibbus), age_by = 2, len_by = 5)
+```
+
+(The values are illustrative.) Starting from a copy is often easier:
+`modifyList(sp$lh, list(linf = 45, lm = 25, tm = NA))` changes only what differs.
+
+::: {.callout-tip}
+## Check
+Is `M` consistent with `tmax`? Is `lm` well below `linf`? Does at least one gear or the survey select the large fish? If
+no gear does, no length sample can show how many are left.
+:::

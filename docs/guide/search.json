@@ -1,0 +1,639 @@
+[
+  {
+    "objectID": "reference/index.html",
+    "href": "reference/index.html",
+    "title": "Reference",
+    "section": "",
+    "text": "Task\nFunctions\n\n\n\n\nFishery\nfishery(), effort_trend(), trend_values(), reef_fishery(), one_gear_fishery(), load_fishery(), effort_sim(), plot_effort()\n\n\nSpecies\nspecies(), selectivity(), species_library(), load_species(), save_species(), delete_species(), one_gear_species(), amat_from_lm(), species_sel(), plot_eq_selectivity()\n\n\nSpecifications as files\nwrite_spec(), read_spec() (YAML)\n\n\nOperating model\nbuild_om(), build_oms(), calibrate_msy(), catch_fleet()\n\n\nChecking the operating model\nplot_om(), plot_fleets(), plot_eq(), plot_srr(), plot_ssb_vb()\n\n\nGrowth morphs\ngtg_settings(), gtg_brp(), gtg_lfq(), plot_gtg_growth(), plot_gtg_lenage(), plot_gtg_selectivity(), plot_gtg_spr()\n\n\nSexes\nlh_sex(), stock_sex(), om_sex(), refpts_sex(), lfd_sex(), bio_sex(), plot_om_sex() (article)\n\n\nTreatments\ntreatment(), run_treatment(), plot_treatment() (article)\n\n\nSampling settings\noem_settings(), survey_settings(), season_design(), reef_oem()\n\n\nSampling\nsample_data(), simulate_fishery() (operating models and data in one call), planted_artefacts()\n\n\nLooking at the data\nplot_availability(), plot_obs(), plot_lfd(), plot_seasons(), plot_bio(), plot_indicators()\n\n\nWorking with lengths and ages\nlfd_annual(), lfd_aggregate(), length_indicators(), plot_length_indicators(), alk_obs(), bio_alk(), caa_obs(), plot_caa()\n\n\nAggregation (teaching)\ncatch_table(), effort_table(), nominal_cpue(), plot_aggregate()\n\n\nTruth\nstatus_table(), plot_truth(), plot_kobe(), export_truth()\n\n\nExport\nexport_data(), read_dataset(), as_flr(), flicc_inputs(), write_flicc()\nEach function has a help page (?build_om) and an entry in the function reference. The equations are in the methods appendix.",
+    "crumbs": [
+      "Reference"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#references",
+    "href": "reference/index.html#references",
+    "title": "Reference",
+    "section": "References",
+    "text": "References\nKell, L. T., Mosqueira, I., Grosjean, P., et al. (2007). FLR: an open-source framework for the evaluation and development of management strategies. ICES Journal of Marine Science 64: 640-646.\nHaddon, M. (2021). Using R for Modelling and Quantitative Methods in Fisheries. Chapman & Hall/CRC.",
+    "crumbs": [
+      "Reference"
+    ]
+  },
+  {
+    "objectID": "om/morphs.html",
+    "href": "om/morphs.html",
+    "title": "Growth morphs",
+    "section": "",
+    "text": "library(FLOSS)\nlibrary(ggplot2)\nGears catch fish by length. Within a cohort the fast growers reach the selected lengths first and are fished first, so the survivors are not a random sample of the cohort (the Rosa Lee effect). A standard age-structured model removes all fish of an age at the same rate and misses this, which makes its length data too optimistic for length-based methods.\nWith gtg, build_om() tracks groups of fish with different L∞L_\\infty (morphs) through the fishing history of each cohort:\nfy &lt;- load_fishery(\"reef_3fleets\")\nsp &lt;- load_species(\"lethrinus_mahsena\")\nom_gtg &lt;- build_om(sp, fy, nsim = 10, gtg = gtg_settings(n = 15, cv = 0.1))\nom_gtg\n#&gt; FLOSS operating model: Lethrinus mahsena \n#&gt;   fishery: reef_3fleets ( traps, gillnet, linefish )\n#&gt;   years: 1971 - 2025  iterations: 10 \n#&gt;   refpts: Fmsy=0.112, Bmsy=4820, Bthr=2410, Blim=1200, MSY=988, B0=15300 \n#&gt;   final year (median): B/Bmsy = 0.903  F/Fmsy = 0.965\nplot_gtg_growth(om_gtg)\nLine width is each morph’s share of the recruits; the dashed line is the mean growth curve. Fishing then shifts the length at age in the stock and in each gear’s catch:\nplot_gtg_lenage(om_gtg)\nThe linefish take the fast growers of the young ages, so their catch lies above the population; traps and gillnet keep catching the slow growers of the older ages and lie below it.\nThe morphs also give the true spawning potential ratio by year, the quantity length-based methods estimate:\nplot_gtg_spr(om_gtg)",
+    "crumbs": [
+      "Operating model",
+      "Growth morphs"
+    ]
+  },
+  {
+    "objectID": "om/morphs.html#when-to-use-them",
+    "href": "om/morphs.html#when-to-use-them",
+    "title": "Growth morphs",
+    "section": "When to use them",
+    "text": "When to use them\n\n\n\n\n\n\n\nPurpose\nMorphs\n\n\n\n\nteaching dynamics, indices, catch\nnot needed\n\n\nlength data fitted with FLicc, FLacc, LBSPR or LBB\nyes, n = 15\n\n\nsampled ages and age-length keys\nyes, if growth will be estimated from them\n\n\n\nBuilding is slower with morphs; the sampling functions are the same. Selectivity treatments are not available with morphs in this version. The article Growth morphs, seasonal length sampling and tuning has the details, the tuning to a target SPR and the equations.",
+    "crumbs": [
+      "Operating model",
+      "Growth morphs"
+    ]
+  },
+  {
+    "objectID": "om/fishery.html",
+    "href": "om/fishery.html",
+    "title": "Fishery",
+    "section": "",
+    "text": "library(FLOSS)\nlibrary(ggplot2)\nA fishery is a set of fleets with effort histories over the same years. It knows nothing about species, so the same fishery can be used for any number of them.\nfy &lt;- load_fishery(\"reef_3fleets\")\nfy\n#&gt; FLOSS fishery 'reef_3fleets': 3 fleets, 1969-2025\n#&gt;     fleet                                         trend sigmaE creep\n#&gt;     traps   fudc(e0=0.05, hi=1, lo=0.8, breaks=0.4/0.6)   0.15     0\n#&gt;   gillnet fudc(e0=0.05, hi=0.5, lo=1.5, breaks=0.5/0.8)   0.15     0\n#&gt;  linefish fudc(e0=0.05, hi=2.5, lo=0.9, breaks=0.6/0.8)   0.15     0\n#&gt;  creep_start\n#&gt;         1969\n#&gt;         1969\n#&gt;         1969\n#&gt;   management: gillnet effort x 0.707 from 1998 \n#&gt;   management: gillnet effort x 0.707 from 2002 \n#&gt;   management: linefish effort x 0.742 from 1998 \n#&gt;   management: linefish effort x 0.742 from 2002 \n#&gt;   overall effort multiplier: 1.1 \n#&gt;   effort scale per iteration: lognormal SD 0.25\nplot_effort(fy, nsim = 50)\nThe band is the 90% interval over iterations; the thin lines are single iterations. plot_effort() needs no operating model, so the effort history can be settled first.",
+    "crumbs": [
+      "Operating model",
+      "Fishery"
+    ]
+  },
+  {
+    "objectID": "om/fishery.html#effort-trends",
+    "href": "om/fishery.html#effort-trends",
+    "title": "Fishery",
+    "section": "Effort trends",
+    "text": "Effort trends\neffort_trend() describes a fleet’s development: effort starts at e0, rises to a peak fhi at the first break, and moves to a later level flo by the second. Breaks are fractions of the time series. Four typical histories:\n\nyrs &lt;- 1980:2025\ntr &lt;- list(\n  \"developed, then managed\"  = effort_trend(e0 = 0.05, fhi = 1.5, flo = 0.7, breaks = c(0.5, 0.75)),\n  \"still expanding\"          = effort_trend(e0 = 0.05, fhi = 0.8, flo = 1.6, breaks = c(0.5, 0.99)),\n  \"boom and bust\"            = effort_trend(e0 = 0.05, fhi = 2.5, flo = 0.2, breaks = c(0.4, 0.55)),\n  \"late entrant\"             = effort_trend(e0 = 0,    fhi = 0.05, flo = 1.2, breaks = c(0.6, 0.8)))\nd &lt;- do.call(rbind, lapply(names(tr), function(n)\n  data.frame(history = n, year = yrs, effort = trend_values(tr[[n]], yrs))))\n\n\nggplot(d, aes(year, effort)) + geom_line(linewidth = 1, colour = \"#0A5F78\") +\n  facet_wrap(~history) + labs(x = \"Year\", y = \"Relative effort\") + theme_bw()\n\n\n\n\n\n\n\n\nAny other history is given year by year with effort_trend(\"values\", values = ).",
+    "crumbs": [
+      "Operating model",
+      "Fishery"
+    ]
+  },
+  {
+    "objectID": "om/fishery.html#effort-noise",
+    "href": "om/fishery.html#effort-noise",
+    "title": "Fishery",
+    "section": "Effort noise",
+    "text": "Effort noise\n\n\n\n\n\n\n\nArgument\nMeaning\n\n\n\n\nsigmaE\nSD of the year-to-year variation around the trend (log scale), one value or one per fleet\n\n\nEscale\noverall effort multiplier for all fleets and years\n\n\nEscale_cv\nCV of a multiplier that differs between iterations: some histories are fished harder than others\n\n\nmanagement\nstep changes of a fleet’s effort from a given year, e.g. list(list(fleet = \"gillnet\", mult = 0.5, from = 2002))\n\n\nseed\nthe random numbers of the fishery; the same seed gives the same effort\n\n\n\nThe noise is drawn once for the fishery and shared by all species. A year of high trap effort is a year of high trap F for every species the traps catch, as in a real mixed fishery.",
+    "crumbs": [
+      "Operating model",
+      "Fishery"
+    ]
+  },
+  {
+    "objectID": "om/fishery.html#effort-creep",
+    "href": "om/fishery.html#effort-creep",
+    "title": "Fishery",
+    "section": "Effort creep",
+    "text": "Effort creep\nCreep raises a fleet’s efficiency by a constant percentage per year. It increases fishing mortality but is not visible in the nominal effort that fishers report.\n\nfy_creep &lt;- reef_fishery(creep = c(traps = 0, gillnet = 0, linefish = 0.02))\nplot_effort(fy_creep, nsim = 50, efficiency = TRUE)\n\n\n\n\n\n\n\n\nWith 2% a year, the effective effort of the linefish fleet ends well above the nominal one. This gap is what makes CPUE hyperstable; the indices page shows the consequence in the data.",
+    "crumbs": [
+      "Operating model",
+      "Fishery"
+    ]
+  },
+  {
+    "objectID": "om/fishery.html#your-own-fishery",
+    "href": "om/fishery.html#your-own-fishery",
+    "title": "Fishery",
+    "section": "Your own fishery",
+    "text": "Your own fishery\nTwo gears over 46 years, the second of them entering later, with 1% creep:\n\nmy_fy &lt;- fishery(\n  fleets = c(\"handline\", \"gillnet\"), years = 1980:2025,\n  trends = list(handline = effort_trend(fhi = 1.5, flo = 1, breaks = c(0.5, 0.8)),\n                gillnet  = effort_trend(e0 = 0, fhi = 0.1, flo = 1, breaks = c(0.4, 0.7))),\n  sigmaE = 0.15, creep = c(handline = 0, gillnet = 0.01), name = \"handline_gillnet\", seed = 11)\nplot_effort(my_fy, nsim = 50, efficiency = TRUE)\n\n\n\n\n\n\n\n\nFleet names are free, but the species need a selectivity and a catchability for each of them (next page). write_spec(my_fy, \"my_fishery.yaml\") saves the fishery as plain text, read_spec() reads it back. For teaching with a single gear, one_gear_fishery() with one_gear_species() makes effort equal to F/FMSYF/F_{MSY}.\n\n\n\n\n\n\nCheck\n\n\n\nBefore adding species: does the effort of each fleet start low (the first year is assumed close to unfished), peak when you meant it to, and reach a sensible level in the last year?",
+    "crumbs": [
+      "Operating model",
+      "Fishery"
+    ]
+  },
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "FLOSS user guide",
+    "section": "",
+    "text": "FLOSS (FL Operating model & Sampling Simulator) answers two questions in turn. What happens to the stocks? An age-structured operating model (OM) for each species, driven by the effort of several fleets, gives the true history. What would we see of it? An observation model samples that history the way a monitoring programme does, with errors, gaps and biases you choose. Because the truth is known, the data can be used to train analysts and to test assessment methods."
+  },
+  {
+    "objectID": "index.html#how-floss-works",
+    "href": "index.html#how-floss-works",
+    "title": "FLOSS user guide",
+    "section": "How FLOSS works",
+    "text": "How FLOSS works\nEvery step is a plain R function and every result an object you can print and plot. build_oms() turns a fishery and its species into operating models; sample_data() turns operating models and sampling settings into data.\n\n\n\nThe FLOSS workflow: inputs, simulation and outputs (dashed: optional). Numbers are the steps of FLOSSApp, which calls the same functions."
+  },
+  {
+    "objectID": "index.html#how-the-guide-is-organised",
+    "href": "index.html#how-the-guide-is-organised",
+    "title": "FLOSS user guide",
+    "section": "How the guide is organised",
+    "text": "How the guide is organised\n\n\n\nTab\nPages\nWhat you learn\n\n\n\n\nOperating model\nfishery, species, building and checking, growth morphs\nthe elements of an OM and where each choice goes; the plots that check it\n\n\nObservation data\ncatch, effort and indices; lengths; biology; truth and export\nhow each data type is generated, and what each setting does to it\n\n\nWorked examples\nthe reef emperor; a two-gear grouper fishery from scratch\ncomplete scripts from specification to exported data\n\n\nReference\n\nfunctions by task\n\n\n\nEach page runs top to bottom in R and uses FLOSS’s own functions wherever there is one, so any chunk can be copied into a session as it is. The equations are in the methods appendix."
+  },
+  {
+    "objectID": "index.html#installation",
+    "href": "index.html#installation",
+    "title": "FLOSS user guide",
+    "section": "Installation",
+    "text": "Installation\n\ninstall.packages(c(\"FLCore\", \"ggplotFL\", \"FLBRP\", \"FLasher\", \"FLife\", \"FLRef\"),\n                 repos = c(\"https://flr.r-universe.dev\", \"https://cloud.r-project.org\"))\nremotes::install_github(\"Henning-Winker/FLOSS\")"
+  },
+  {
+    "objectID": "index.html#a-simulation-in-three-objects",
+    "href": "index.html#a-simulation-in-three-objects",
+    "title": "FLOSS user guide",
+    "section": "A simulation in three objects",
+    "text": "A simulation in three objects\n\nlibrary(FLOSS)\nfy  &lt;- load_fishery(\"reef_3fleets\")                                 # the fishery: fleets, years, effort\nom  &lt;- build_om(load_species(\"lethrinus_mahsena\"), fy, nsim = 20)   # the operating model: the truth\ndat &lt;- sample_data(om, reef_oem(), iters = 1:5, seed = 1)           # the observation data: 5 datasets\ndat\n#&gt; FLOSS data: 1 species, 3 fleets, 5 iterations\n#&gt;  catch effort   cpue survey    lfd    bio \n#&gt;    825    825    150    125  12891  22500\n\nplot_om(om)\nplot_obs(dat, what = \"index\", truth = TRUE)\n\n\n\n\n\n\n\nThe truth: one operating model, 20 iterations\n\n\n\n\n\n\n\n\n\nWhat is observed: indices of the first dataset (dashed: the truth)"
+  },
+  {
+    "objectID": "examples/grouper.html",
+    "href": "examples/grouper.html",
+    "title": "A grouper fishery from scratch",
+    "section": "",
+    "text": "library(FLOSS)\nlibrary(ggplot2)\nPurpose. A teaching example: a slow-growing grouper fished by handline, then also by spears that target large fish in shallow water. The stock should be overfished in the last year, and trainees should be able to see it in the data. All values are illustrative.",
+    "crumbs": [
+      "Worked examples",
+      "A grouper fishery from scratch"
+    ]
+  },
+  {
+    "objectID": "examples/grouper.html#fishery",
+    "href": "examples/grouper.html#fishery",
+    "title": "A grouper fishery from scratch",
+    "section": "Fishery",
+    "text": "Fishery\n\nfy &lt;- fishery(\n  fleets = c(\"handline\", \"spear\"), years = 1975:2025,\n  trends = list(handline = effort_trend(e0 = 0.05, fhi = 1, flo = 0.9, breaks = c(0.5, 0.8)),\n                spear    = effort_trend(e0 = 0, fhi = 0.05, flo = 1, breaks = c(0.5, 0.85))),\n  sigmaE = 0.15, creep = c(handline = 0.01, spear = 0), name = \"grouper\", seed = 7)\n\n\nplot_effort(fy, nsim = 50, efficiency = TRUE)",
+    "crumbs": [
+      "Worked examples",
+      "A grouper fishery from scratch"
+    ]
+  },
+  {
+    "objectID": "examples/grouper.html#species",
+    "href": "examples/grouper.html#species",
+    "title": "A grouper fishery from scratch",
+    "section": "Species",
+    "text": "Species\n\ngrp &lt;- species(\"Epinephelus exemplaris\", common_name = \"Example grouper\",\n  lh  = list(linf = 75, k = 0.14, t0 = -0.5, a = 0.012, b = 3.05, lm = 38, tm = NA, tmax = 25,\n             M = 0.2, s = 0.7, sigR = 0.4, rho = 0.4),\n  msy = 200,\n  sel = list(handline = selectivity(\"logistic\", L50 = 32, L95 = 40),\n             spear    = selectivity(\"dnormal\", Lpeak = 50, sd_left = 7, sd_right = 20)),\n  relq = c(handline = 0.5, spear = 0.5))\ngrp\n#&gt; FLOSS species: Epinephelus exemplaris (Example grouper)\n#&gt;   MSY = 200  productivity:  \n#&gt;   life history: linf=75, k=0.14, t0=-0.5, a=0.012, b=3.05, lm=38, tm=4.55, tmax=25, M=0.2, s=0.7, sigR=0.4, rho=0.4 \n#&gt;     fleet                               selectivity relq\n#&gt;  handline                  logistic(L50=32, L95=40)  0.5\n#&gt;     spear dnormal(Lpeak=50, sd_left=7, sd_right=20)  0.5\n\n\nFLRef::plot_sel_la(species_sel(grp), age_by = 5, len_by = 10)",
+    "crumbs": [
+      "Worked examples",
+      "A grouper fishery from scratch"
+    ]
+  },
+  {
+    "objectID": "examples/grouper.html#operating-model",
+    "href": "examples/grouper.html#operating-model",
+    "title": "A grouper fishery from scratch",
+    "section": "Operating model",
+    "text": "Operating model\n\nTune\nThe target: a median SSB/Bmsy of about 0.6 in 2025. Scale the catchability of both fleets, and keep their proportions. Use the number of iterations of the final model, because the median depends on it:\n\nscale_q &lt;- function(x) { s &lt;- grp; s$relq &lt;- lapply(grp$relq, `*`, x); s }\ntry_x &lt;- c(0.75, 1, 1.5, 2, 2.5, 3)\ntune &lt;- do.call(rbind, lapply(try_x, function(x)\n  cbind(scale = x, status_table(build_om(scale_q(x), fy, nsim = 50), summary = TRUE)[, c(\"B_Bmsy\", \"F_Fmsy\")])))\ntune\n#&gt;   scale    B_Bmsy    F_Fmsy\n#&gt; 1  0.75 1.4363540 0.7568189\n#&gt; 2  1.00 1.1352436 1.0090919\n#&gt; 3  1.50 0.7184474 1.5136379\n#&gt; 4  2.00 0.4659113 2.0181838\n#&gt; 5  2.50 0.3018546 2.5227298\n#&gt; 6  3.00 0.1957038 3.0272757\nx_target &lt;- approx(tune$B_Bmsy, tune$scale, xout = 0.6)$y\nx_target\n#&gt; [1] 1.734516\n\n\nggplot(tune, aes(scale, B_Bmsy)) + geom_line(colour = \"#0A5F78\") + geom_point(size = 2.5, colour = \"#0A5F78\") +\n  geom_hline(yintercept = 0.6, linetype = 2) + annotate(\"point\", x = x_target, y = 0.6, size = 4, colour = \"#B0402A\") +\n  labs(x = \"Multiplier of relq\", y = \"SSB / Bmsy in 2025\") + theme_bw()\n\n\n\n\n\n\n\n\n\n\nBuild\n\nom &lt;- build_om(scale_q(x_target), fy, nsim = 50)\nstatus_table(om, summary = TRUE)\n#&gt;                  species year    B_Bmsy   F_Fmsy    C_MSY\n#&gt; 1 Epinephelus exemplaris 2025 0.5886008 1.750286 1.024793\n#&gt;                       status p_healthy\n#&gt; 1 Overfished and overfishing         0\n\n\nplot_om(om)\n\n\n\n\n\n\n\n\n\nplot_fleets(om, what = \"catch\")",
+    "crumbs": [
+      "Worked examples",
+      "A grouper fishery from scratch"
+    ]
+  },
+  {
+    "objectID": "examples/grouper.html#sampling",
+    "href": "examples/grouper.html#sampling",
+    "title": "A grouper fishery from scratch",
+    "section": "Sampling",
+    "text": "Sampling\nLandings are recorded every year; port sampling of handline started in 2006 and of spears in 2016; there is no survey:\n\noem &lt;- oem_settings(fy, tail = c(handline = 20, spear = 10), catch_cv = 0.15,\n                    effort_days = c(handline = 5000, spear = 2000), cpue_cv = 0.2, cpue_rho = 0.4,\n                    lfd_ess_age = 40, lfd_ess_len = 400, bio_n = 80, survey = NULL)\ndat &lt;- sample_data(om, oem, iters = 1:6, seed = 7)\n\n\nplot_availability(dat)",
+    "crumbs": [
+      "Worked examples",
+      "A grouper fishery from scratch"
+    ]
+  },
+  {
+    "objectID": "examples/grouper.html#can-trainees-see-it",
+    "href": "examples/grouper.html#can-trainees-see-it",
+    "title": "A grouper fishery from scratch",
+    "section": "Can trainees see it?",
+    "text": "Can trainees see it?\n\nplot_indicators(dat, iter = 1)\n\n\n\n\n\n\n\n\nCheck that the signal is there in every dataset, not just the first. The change of the handline CPUE and of the mean length between the first and last five sampled years, next to the true change of the spawning biomass:\n\nchange &lt;- function(v, y, from) 100 * (mean(v[y &gt; 2020]) / mean(v[y %in% from]) - 1)\nli &lt;- length_indicators(dat, iter = 1:6, species = \"Epinephelus exemplaris\", source = \"handline\")\nsig &lt;- do.call(rbind, lapply(1:6, function(i) {\n  u &lt;- subset(dat$cpue, iter == i & source == \"handline\"); l &lt;- li[li$iter == i, ]\n  B &lt;- c(ssb(om$stock)[, , , , , i]); y &lt;- as.numeric(dimnames(om$stock)$year)\n  data.frame(dataset = i, true_SSB = change(B, y, 2006:2010), CPUE = change(u$index, u$year, 2006:2010),\n             mean_length = change(l$Lmean, l$year, 2006:2010))\n}))\nround(sig, 0)\n#&gt;   dataset true_SSB CPUE mean_length\n#&gt; 1       1      -29  -11          -3\n#&gt; 2       2      -34   -9          -6\n#&gt; 3       3      -39   -4          -1\n#&gt; 4       4      -18    4          -2\n#&gt; 5       5      -39  -34          -1\n#&gt; 6       6      -35  -31          -5\n\n\nsl &lt;- data.frame(dataset = factor(rep(sig$dataset, 3)), change = unlist(sig[, -1]),\n                 what = factor(rep(c(\"true SSB\", \"handline CPUE\", \"mean length\"), each = 6),\n                               levels = c(\"true SSB\", \"handline CPUE\", \"mean length\")))\nggplot(sl, aes(dataset, change, fill = what)) + geom_col(position = \"dodge\") + geom_hline(yintercept = 0) +\n  scale_fill_manual(values = c(\"grey45\", \"#0A5F78\", \"#B05A00\")) +\n  labs(x = \"Dataset\", y = \"Change (%)\", fill = NULL) + theme_bw() +\n  theme(legend.position = \"bottom\")\n\n\n\n\n\n\n\n\nCompare the bars before handing out the data. The spawning biomass falls in every dataset, but the CPUE falls by less, and in one it rises: creep and autocorrelated errors hide part of the decline. Mean length changes by a few percent only. Most of the fishing down happened before port sampling started in 2006 (see the stock plot above), so the samples never saw the unfished size structure. If a dataset points the wrong way, decide whether that is the lesson, or choose another iteration.",
+    "crumbs": [
+      "Worked examples",
+      "A grouper fishery from scratch"
+    ]
+  },
+  {
+    "objectID": "examples/grouper.html#export",
+    "href": "examples/grouper.html#export",
+    "title": "A grouper fishery from scratch",
+    "section": "Export",
+    "text": "Export\n\nout &lt;- export_data(dat, file.path(tempdir(), \"grouper_course\"), format = \"csv\", give = \"data_lh\", answer_key = TRUE)\nlist.files(out)\n#&gt; [1] \"answer_key\"    \"iter_01\"       \"iter_02\"       \"iter_03\"      \n#&gt; [5] \"iter_04\"       \"iter_05\"       \"iter_06\"       \"README.txt\"   \n#&gt; [9] \"settings.yaml\"\nwrite_spec(fy, file.path(out, \"grouper_fishery.yaml\"))          # keep the specifications with the data\nwrite_spec(scale_q(x_target), file.path(out, \"grouper_species.yaml\"))",
+    "crumbs": [
+      "Worked examples",
+      "A grouper fishery from scratch"
+    ]
+  },
+  {
+    "objectID": "data/lengths.html",
+    "href": "data/lengths.html",
+    "title": "Length frequencies",
+    "section": "",
+    "text": "library(FLOSS)\nlibrary(ggplot2)\nfy &lt;- load_fishery(\"reef_3fleets\")\nom &lt;- build_om(load_species(\"lethrinus_mahsena\"), fy, nsim = 20)\ndat &lt;- sample_data(om, reef_oem(), iters = 1:5, seed = 1)\nThree views of the same samples. Histograms by year and gear, with the mean length of each age class dotted:\nplot_lfd(dat, type = \"bars\", source = c(\"gillnet\", \"linefish\", \"survey\"), years = 2020:2025, cohorts = TRUE)\nEach gear shows a different part of the same stock: the gillnet lacks the large fish because of its dome-shaped selectivity, not because they are gone. Ridges along the time axis, with growth lines that real year classes follow:\nplot_lfd(dat, type = \"ridge\", source = \"linefish\", cohorts = TRUE)\nAnd all years and gears as bubbles:\nplot_lfd(dat, type = \"bubble\", cohorts = TRUE)",
+    "crumbs": [
+      "Observation data",
+      "Length frequencies"
+    ]
+  },
+  {
+    "objectID": "data/lengths.html#two-stage",
+    "href": "data/lengths.html#two-stage",
+    "title": "Length frequencies",
+    "section": "Two-stage sampling",
+    "text": "Two-stage sampling\nFish from one trip resemble one another. FLOSS therefore samples in two stages (FLRef::lfd.sim()): first lfd_ess_age trips (or hauls) from the catch, then lfd_ess_len fish from those trips. Measuring more fish from few trips does not repair the first stage. To see it, sample one year of one stock 100 times with the same 500 fish from 10 or from 200 trips:\n\none_year &lt;- function(trips, rep)\n  lfd_annual(sample_data(om, oem_settings(fy, tail = 1, lfd_ess_age = trips, lfd_ess_len = 500, survey = NULL),\n                         iters = 1, seed = rep)$lfd)\nreps &lt;- do.call(rbind, lapply(c(10, 200), function(tr) do.call(rbind, lapply(1:100, function(i) {\n  l &lt;- one_year(tr, i); l &lt;- l[l$source == \"linefish\", ]\n  data.frame(trips = tr, rep = i, len = l$len_mm / 10, n = l$n)\n}))))\nreps$design &lt;- factor(paste(reps$trips, \"trips, 500 fish\"), levels = paste(c(10, 200), \"trips, 500 fish\"))\n\n\nggplot(subset(reps, rep &lt;= 3), aes(len, n)) + geom_col(fill = \"#5B4A9E\", width = diff(sort(unique(reps$len)))[1]) +\n  facet_grid(rep ~ design, labeller = labeller(rep = function(x) paste(\"sample\", x))) +\n  labs(x = \"Length (cm)\", y = \"Fish measured\") + theme_bw()\n\n\n\n\n\n\n\n\n\nml &lt;- aggregate(cbind(nl = n * len, n) ~ design + rep, reps, sum)\nml$mean_len &lt;- ml$nl / ml$n\ns &lt;- aggregate(mean_len ~ design, ml, sd); names(s)[2] &lt;- \"sd_mean_len_cm\"; s\n#&gt;                design sd_mean_len_cm\n#&gt; 1  10 trips, 500 fish       2.062462\n#&gt; 2 200 trips, 500 fish       0.557540\n\n\nggplot(ml, aes(mean_len, design)) + geom_jitter(height = 0.15, alpha = 0.5, colour = \"#5B4A9E\") +\n  labs(x = \"Mean length of the sample (cm), 100 samples of the same catch\", y = NULL) + theme_bw()\n\n\n\n\n\n\n\n\nWith few trips the samples are lumpy and the mean length moves by more, although the number of fish is the same. The effective sample size lies between the two numbers. Use realistic numbers of trips, and give an assessment model the effective rather than the measured sample size, or let it estimate the weight.",
+    "crumbs": [
+      "Observation data",
+      "Length frequencies"
+    ]
+  },
+  {
+    "objectID": "data/lengths.html#seasons",
+    "href": "data/lengths.html#seasons",
+    "title": "Length frequencies",
+    "section": "Seasons",
+    "text": "Seasons\nFish grow through the year, so it matters when they are measured. season_design() spreads the samples over seasons:\n\n\n\n\n\n\n\nDesign\nCall\n\n\n\n\nbalanced (default)\nseason_design(4)\n\n\nfixed imbalance\nseason_design(4, share = c(0.7, 0.1, 0.1, 0.1))\n\n\nshift from a year\nseason_design(4, share = , shift = list(from = 2019, share = ))\n\n\nopportunistic\nseason_design(4, kappa = 5)\n\n\nfewer samples from a year\nseason_design(4, n_mult = list(from = 2020, mult = 0.3))\n\n\nmissing years\nseason_design(4, p_missing = 0.2)\n\n\n\nA programme that moved from the start to the end of the year in 2019, with the same stock and the same random numbers:\n\nshift &lt;- season_design(4, share = c(0.6, 0.3, 0.05, 0.05),\n                       shift = list(from = 2019, share = c(0.05, 0.05, 0.3, 0.6)))\nsp_fast &lt;- load_species(\"siganus_sutor\")                        # fast growth: seasons matter most\nom_fast &lt;- build_om(sp_fast, fy, nsim = 5)\nd_shift &lt;- sample_data(om_fast, oem_settings(fy, tail = 12, lfd_ess_age = 200, lfd_ess_len = 1000,   # large samples,\n                                             seasons = shift, survey = NULL), iters = 1:5, seed = 1)     # to isolate the effect\n\n\nplot_seasons(d_shift, source = c(\"gillnet\", \"linefish\"))\n\n\n\n\n\n\n\n\n\nmean_len &lt;- function(weight) {\n  l &lt;- lfd_annual(d_shift$lfd, weight = weight)\n  a &lt;- aggregate(cbind(nl = n * len_mm / 10, n) ~ source + iter + period, transform(l,\n         period = ifelse(year &lt; 2019, \"before\", \"after\")), sum)\n  m &lt;- tapply(a$nl / a$n, list(a$source, a$period), mean)\n  m[, \"after\"] - m[, \"before\"]\n}\nround(rbind(pooled = mean_len(\"none\"), equal_weights = mean_len(\"equal\")), 1)     # change in mean length, cm\n#&gt;               gillnet linefish traps\n#&gt; pooled            4.4      2.2   6.2\n#&gt; equal_weights     0.5      0.3   1.1\n\nThe pooled mean length (solid) rises in the year the sampling moved. Read as a stock signal, it would mean falling mortality. Giving each season the same weight (dashed), lfd_annual(weight = \"equal\"), removes most of the change, but it cannot recover a season that was never sampled.",
+    "crumbs": [
+      "Observation data",
+      "Length frequencies"
+    ]
+  },
+  {
+    "objectID": "data/lengths.html#length-based-indicators",
+    "href": "data/lengths.html#length-based-indicators",
+    "title": "Length frequencies",
+    "section": "Length-based indicators",
+    "text": "Length-based indicators\nlength_indicators() computes the usual indicators from the samples, by year and source:\n\nli &lt;- length_indicators(dat, \"Lethrinus mahsena\", iter = 1:5)\nnames(li)\n#&gt;  [1] \"species\" \"iter\"    \"year\"    \"source\"  \"n\"       \"Lc\"      \"Lmean\"  \n#&gt;  [8] \"L95\"     \"Lmax5\"   \"Pmat\"    \"Popt\"    \"Pmega\"   \"Z_lbar\"  \"Z_true\"\n\n\nplot_length_indicators(li, source = \"linefish\")\n\n\n\n\n\n\n\n\nHere Z from mean length lies below the true Z (dashed) in most years. The formula assumes equilibrium and a gear that keeps every fish above the first capture length; neither holds exactly. With a simulated stock you can measure how much that matters before using an indicator on real data.\n\n\n\n\n\n\nCheck\n\n\n\nDo modes move to the right by about a year’s growth per year, and do they appear in every gear that can catch them? If not, they are sampling noise. Is there a step in the year the sampling design changed?",
+    "crumbs": [
+      "Observation data",
+      "Length frequencies"
+    ]
+  },
+  {
+    "objectID": "data/index.html",
+    "href": "data/index.html",
+    "title": "Generating observation data",
+    "section": "",
+    "text": "library(FLOSS)\nlibrary(ggplot2)\nThe observation model turns the true stock into what a monitoring programme would record. It has its own two functions:\nfy  &lt;- load_fishery(\"reef_3fleets\")\noms &lt;- build_oms(c(\"lethrinus_mahsena\", \"lutjanus_bohar\"), fy, nsim = 20)\noem &lt;- oem_settings(fy,\n  tail        = c(traps = 5, gillnet = 10, linefish = 15),     # recent years with CPUE, lengths and biology\n  catch_cv    = 0.1,\n  effort_days = c(traps = 4000, gillnet = 1500, linefish = 3000),\n  cpue_cv     = 0.2, cpue_rho = c(traps = 0.3, gillnet = 0.3, linefish = 0.6),\n  lfd_ess_age = c(traps = 30, gillnet = 30, linefish = 50),    # sampled trips\n  lfd_ess_len = c(traps = 300, gillnet = 300, linefish = 500), # fish measured\n  bio_n       = c(traps = 100, gillnet = 100, linefish = 200),\n  survey      = survey_settings(years = c(2001, 2025), cv = 0.25),\n  seasons     = season_design(4))\noem\n#&gt; FLOSS sampling settings\n#&gt;     fleet     years catch_cv bias effort_cv cpue_cv cpue_rho ess_age ess_len\n#&gt;     traps 2021-2025      0.1    0       0.1     0.2      0.3      30     300\n#&gt;   gillnet 2016-2025      0.1    0       0.1     0.2      0.3      30     300\n#&gt;  linefish 2011-2025      0.1    0       0.1     0.2      0.6      50     500\n#&gt;  bio_n\n#&gt;    100\n#&gt;    100\n#&gt;    200\n#&gt; survey: 2001-2025  timing 0  cv 0.25  rho 0  + length samples \n#&gt; seasons traps : 4 (0.25/0.25/0.25/0.25) \n#&gt; seasons gillnet : 4 (0.25/0.25/0.25/0.25) \n#&gt; seasons linefish : 4 (0.25/0.25/0.25/0.25)\nAn argument takes one value for all fleets or a vector named by fleet. (reef_oem() is a shortcut to these settings for the reef fishery.)\ndat &lt;- sample_data(oms, oem, iters = 1:5, seed = 1)\ndat\n#&gt; FLOSS data: 2 species, 3 fleets, 5 iterations\n#&gt;  catch effort   cpue survey    lfd    bio \n#&gt;   1650    825    300    250  28016  45000",
+    "crumbs": [
+      "Observation data",
+      "Generating observation data"
+    ]
+  },
+  {
+    "objectID": "data/index.html#which-data-exist-for-which-years",
+    "href": "data/index.html#which-data-exist-for-which-years",
+    "title": "Generating observation data",
+    "section": "Which data exist for which years",
+    "text": "Which data exist for which years\n\nplot_availability(dat, \"Lethrinus mahsena\")\n\n\n\n\n\n\n\n\nCatch and effort cover all years; CPUE, lengths and biology only the last tail years of each fleet, as in most monitoring programmes. years = list(linefish = c(2005, 2020)) sets a fleet’s first and last year directly. This plot decides much of what an assessment can do: here, no data show the size structure before the fishery developed.",
+    "crumbs": [
+      "Observation data",
+      "Generating observation data"
+    ]
+  },
+  {
+    "objectID": "data/index.html#what-is-in-a-dataset",
+    "href": "data/index.html#what-is-in-a-dataset",
+    "title": "Generating observation data",
+    "section": "What is in a dataset",
+    "text": "What is in a dataset\n\nsapply(dat[c(\"catch\", \"effort\", \"cpue\", \"survey\", \"lfd\", \"bio\")], nrow)\n#&gt;  catch effort   cpue survey    lfd    bio \n#&gt;   1650    825    300    250  28016  45000\nhead(dat$catch, 3)\n#&gt;             species iter year fleet  catch_t catch_true\n#&gt; 1 Lethrinus mahsena    1 1971 traps 80.52376   76.59783\n#&gt; 2 Lethrinus mahsena    1 1972 traps 77.15976   81.54887\n#&gt; 3 Lethrinus mahsena    1 1973 traps 84.33181   98.98017\nhead(dat$lfd, 3)\n#&gt;             species iter year season source len_mm  n\n#&gt; 1 Lethrinus mahsena    1 2021      1  traps    100  2\n#&gt; 2 Lethrinus mahsena    1 2021      1  traps    120 13\n#&gt; 3 Lethrinus mahsena    1 2021      1  traps    140 11\nhead(dat$bio, 3)\n#&gt;             species iter year season source fish_id len_mm age  wt_g mature\n#&gt; 1 Lethrinus mahsena    1 2021      1  traps       1    212   2 111.6      0\n#&gt; 2 Lethrinus mahsena    1 2021      1  traps       2     46   0   1.0      0\n#&gt; 3 Lethrinus mahsena    1 2021      1  traps       3    244  NA 181.8      0\n#&gt;   age_true\n#&gt; 1        2\n#&gt; 2        0\n#&gt; 3        2\n\n\n\n\nTable\nOne row per\nPage\n\n\n\n\ncatch, effort, cpue, survey\nyear and fleet\nCatch, effort and indices\n\n\nlfd\nlength bin, season, year and fleet\nLength frequencies\n\n\nbio\nfish\nBiological samples\n\n\n\ncatch_true, index_true and the like are the truth, for the trainer: they are removed from exported datasets (Truth and export).",
+    "crumbs": [
+      "Observation data",
+      "Generating observation data"
+    ]
+  },
+  {
+    "objectID": "data/index.html#one-iteration-one-dataset",
+    "href": "data/index.html#one-iteration-one-dataset",
+    "title": "Generating observation data",
+    "section": "One iteration, one dataset",
+    "text": "One iteration, one dataset\nIterations differ in the stock itself and in the sampling errors, so each group of trainees can have its own stock:\n\nplot_obs(dat, \"Lethrinus mahsena\", iter = 1:3)",
+    "crumbs": [
+      "Observation data",
+      "Generating observation data"
+    ]
+  },
+  {
+    "objectID": "data/index.html#all-on-one-page",
+    "href": "data/index.html#all-on-one-page",
+    "title": "Generating observation data",
+    "section": "All on one page",
+    "text": "All on one page\n\nplot_indicators(dat, \"Lethrinus mahsena\", iter = 1)\n\n\n\n\n\n\n\n\nDo the series agree? Look at this page before any model is fitted. The next pages take the data types one by one.",
+    "crumbs": [
+      "Observation data",
+      "Generating observation data"
+    ]
+  },
+  {
+    "objectID": "data/biology.html",
+    "href": "data/biology.html",
+    "title": "Biological samples",
+    "section": "",
+    "text": "library(FLOSS)\nlibrary(ggplot2)\nfy &lt;- load_fishery(\"reef_3fleets\")\nom &lt;- build_om(load_species(\"lethrinus_mahsena\"), fy, nsim = 10)\ndat &lt;- sample_data(om, reef_oem(), iters = 1, seed = 1)\nhead(dat$bio, 4)\n#&gt;             species iter year season source fish_id len_mm age  wt_g mature\n#&gt; 1 Lethrinus mahsena    1 2021      1  traps       1    132   1  26.5      0\n#&gt; 2 Lethrinus mahsena    1 2021      1  traps       2    386   5 617.4      1\n#&gt; 3 Lethrinus mahsena    1 2021      1  traps       3    144  NA  36.5      0\n#&gt; 4 Lethrinus mahsena    1 2021      1  traps       4    382  NA 761.8      1\n#&gt;   age_true\n#&gt; 1        1\n#&gt; 2        5\n#&gt; 3        1\n#&gt; 4        5\nOne row per fish. age is missing when the fish was measured but not aged.",
+    "crumbs": [
+      "Observation data",
+      "Biological samples"
+    ]
+  },
+  {
+    "objectID": "data/biology.html#growth-weight-and-maturity",
+    "href": "data/biology.html#growth-weight-and-maturity",
+    "title": "Biological samples",
+    "section": "Growth, weight and maturity",
+    "text": "Growth, weight and maturity\n\nplot_bio(dat, what = \"age_length\", truth = TRUE)\n\n\n\n\n\n\n\n\nThe dashed line is the true growth curve. Traps and gillnet catch young fish only. Of the young ages, the linefish catch mainly the fast growers, which lie above the curve. A growth curve fitted to one gear’s samples therefore describes the fish it caught, not the stock.\nplot_bio(dat, what = \"length_weight\", by = \"aggregate\")\nplot_bio(dat, what = \"maturity\", by = \"aggregate\")",
+    "crumbs": [
+      "Observation data",
+      "Biological samples"
+    ]
+  },
+  {
+    "objectID": "data/biology.html#which-fish-to-age",
+    "href": "data/biology.html#which-fish-to-age",
+    "title": "Biological samples",
+    "section": "Which fish to age",
+    "text": "Which fish to age\nThe same number of fish sampled; otoliths read from a random half or from at most five fish per length bin:\n\nd_str &lt;- sample_data(om, reef_oem(bio_age_scheme = \"stratified\", bio_n_per_bin = 5), iters = 1, seed = 1)\naged &lt;- rbind(cbind(scheme = \"random half\", dat$bio), cbind(scheme = \"five per length bin\", d_str$bio))\naged &lt;- aged[aged$source == \"linefish\" & aged$year == 2025, ]\naged$status &lt;- ifelse(is.na(aged$age), \"measured only\", \"aged\")\n\n\nggplot(aged, aes(len_mm / 10, fill = status)) + geom_histogram(binwidth = 3, boundary = 0, colour = \"white\") +\n  facet_wrap(~scheme) + scale_fill_manual(values = c(aged = \"#0A5F78\", `measured only` = \"grey80\")) +\n  labs(x = \"Length (cm)\", y = \"Linefish sampled in 2025\", fill = NULL) + theme_bw() + theme(legend.position = \"bottom\")\n\n\n\n\n\n\n\ntable(aged$scheme, aged$status)\n#&gt;                      \n#&gt;                       aged measured only\n#&gt;   five per length bin   74           126\n#&gt;   random half           95           105\n\nThe stratified scheme covers the tails of the length distribution with fewer otoliths. The price: aged fish are no longer a random sample, so their age composition must be computed through the key.",
+    "crumbs": [
+      "Observation data",
+      "Biological samples"
+    ]
+  },
+  {
+    "objectID": "data/biology.html#age-length-key-and-catch-at-age",
+    "href": "data/biology.html#age-length-key-and-catch-at-age",
+    "title": "Biological samples",
+    "section": "Age-length key and catch at age",
+    "text": "Age-length key and catch at age\n\nplot_bio(dat, what = \"alk\", source = \"linefish\")\n\n\n\n\n\n\n\n\nalk_obs() returns the key as a table and caa_obs() applies it to the length samples, here raised to the reported catch:\n\nalk &lt;- alk_obs(dat, \"Lethrinus mahsena\", source = \"linefish\", prop = TRUE)\nround(alk[seq(1, nrow(alk), by = 3), 1:8], 2)\n#&gt;       age\n#&gt; len_mm 0 1    2    3    4    5    6    7\n#&gt;    160 0 1 0.00 0.00 0.00 0.00 0.00 0.00\n#&gt;    220 0 0 1.00 0.00 0.00 0.00 0.00 0.00\n#&gt;    280 0 0 0.48 0.48 0.00 0.04 0.00 0.00\n#&gt;    340 0 0 0.03 0.47 0.33 0.11 0.05 0.00\n#&gt;    400 0 0 0.00 0.07 0.26 0.31 0.22 0.07\n#&gt;    460 0 0 0.00 0.01 0.06 0.20 0.28 0.22\n#&gt;    520 0 0 0.00 0.00 0.03 0.05 0.23 0.11\n#&gt;    580 0 0 0.00 0.00 0.00 0.00 0.04 0.04\n#&gt;    640 0 0 0.00 0.00 0.00 0.00 0.00 0.00\n#&gt;    700 0 0 0.00 0.00 0.00 0.00 0.00 0.00\ncaa &lt;- caa_obs(dat, \"Lethrinus mahsena\", source = \"linefish\", raise = \"catch\")\n\n\nplot_caa(caa)\n\n\n\n\n\n\n\n\nStrong year classes should appear as diagonals. Here they are faint: ageing error, few otoliths per year and a key pooled over years smear them. alk = \"annual\" uses a key for each year, at the price of more unassigned lengths.",
+    "crumbs": [
+      "Observation data",
+      "Biological samples"
+    ]
+  },
+  {
+    "objectID": "data/export.html",
+    "href": "data/export.html",
+    "title": "Truth and export",
+    "section": "",
+    "text": "library(FLOSS)\nlibrary(ggplot2)\nfy  &lt;- load_fishery(\"reef_3fleets\")\noms &lt;- build_oms(c(\"lethrinus_mahsena\", \"lutjanus_bohar\"), fy, nsim = 20)\ndat &lt;- sample_data(oms, reef_oem(), iters = 1:3, seed = 1)",
+    "crumbs": [
+      "Observation data",
+      "Truth and export"
+    ]
+  },
+  {
+    "objectID": "data/export.html#the-truth",
+    "href": "data/export.html#the-truth",
+    "title": "Truth and export",
+    "section": "The truth",
+    "text": "The truth\nWhat an assessment of each dataset should find:\n\nstatus_table(dat)\n#&gt;             species iter year    B_Bmsy    F_Fmsy     C_MSY\n#&gt; 1 Lethrinus mahsena    1 2025 0.5874476 1.3262868 0.7524996\n#&gt; 2 Lethrinus mahsena    2 2025 1.8872119 0.7301584 1.1911109\n#&gt; 3 Lethrinus mahsena    3 2025 0.6832134 1.2956123 0.8019387\n#&gt; 4    Lutjanus bohar    1 2025 0.8540474 0.9184460 0.8349415\n#&gt; 5    Lutjanus bohar    2 2025 1.2524876 0.4953422 0.5791476\n#&gt; 6    Lutjanus bohar    3 2025 1.5014565 0.8639318 1.5178133\n#&gt;                       status\n#&gt; 1 Overfished and overfishing\n#&gt; 2                    Healthy\n#&gt; 3 Overfished and overfishing\n#&gt; 4                 Overfished\n#&gt; 5                    Healthy\n#&gt; 6                    Healthy\n\nplot_truth(dat, species = \"Lethrinus mahsena\")\nplot_kobe(oms, iters = 1:20)",
+    "crumbs": [
+      "Observation data",
+      "Truth and export"
+    ]
+  },
+  {
+    "objectID": "data/export.html#files",
+    "href": "data/export.html#files",
+    "title": "Truth and export",
+    "section": "Files",
+    "text": "Files\n\nout &lt;- export_data(dat, file.path(tempdir(), \"reef_course\"), format = c(\"csv\", \"rds\"), answer_key = TRUE)\nlist.files(out, recursive = TRUE)\n#&gt;  [1] \"answer_key/bio_true_age.csv\"      \"answer_key/catch_true.csv\"       \n#&gt;  [3] \"answer_key/planted_artefacts.csv\" \"answer_key/README_answer_key.txt\"\n#&gt;  [5] \"answer_key/refpts.csv\"            \"answer_key/status.csv\"           \n#&gt;  [7] \"answer_key/truth.csv\"             \"iter_01/bio.csv\"                 \n#&gt;  [9] \"iter_01/catch.csv\"                \"iter_01/cpue.csv\"                \n#&gt; [11] \"iter_01/effort.csv\"               \"iter_01/floss_flr.rds\"           \n#&gt; [13] \"iter_01/lfd.csv\"                  \"iter_01/lhpars.csv\"              \n#&gt; [15] \"iter_01/survey.csv\"               \"iter_02/bio.csv\"                 \n#&gt; [17] \"iter_02/catch.csv\"                \"iter_02/cpue.csv\"                \n#&gt; [19] \"iter_02/effort.csv\"               \"iter_02/floss_flr.rds\"           \n#&gt; [21] \"iter_02/lfd.csv\"                  \"iter_02/lhpars.csv\"              \n#&gt; [23] \"iter_02/survey.csv\"               \"iter_03/bio.csv\"                 \n#&gt; [25] \"iter_03/catch.csv\"                \"iter_03/cpue.csv\"                \n#&gt; [27] \"iter_03/effort.csv\"               \"iter_03/floss_flr.rds\"           \n#&gt; [29] \"iter_03/lfd.csv\"                  \"iter_03/lhpars.csv\"              \n#&gt; [31] \"iter_03/survey.csv\"               \"README.txt\"                      \n#&gt; [33] \"settings.yaml\"\n\n\n\n\n\n\n\n\nArgument\nMeaning\n\n\n\n\nformat\n\"csv\", \"xlsx\" (needs writexl), \"rds\" (FLR objects), \"flicc\" (FLicc-ready tables); several at once\n\n\ngive\n\"data_lh\" includes the life-history parameters, \"data\" leaves them out\n\n\nanswer_key\nwrites the truth to its own folder\n\n\naggregate\nadds catch and effort summed over fleets and species (for teaching)\n\n\nzip\none zip file\n\n\n\nThe true columns are not in the trainees’ files:\n\nnames(read.csv(file.path(out, \"iter_01\", \"catch.csv\")))\n#&gt; [1] \"species\" \"year\"    \"fleet\"   \"catch_t\"\n\nsettings.yaml holds the fishery, species, sampling settings and seed, so the datasets can be made again. read_dataset() reads a folder back, and all plots of this guide work on it:\n\nd1 &lt;- read_dataset(file.path(out, \"iter_01\"))\nplot_obs(d1, \"Lutjanus bohar\")",
+    "crumbs": [
+      "Observation data",
+      "Truth and export"
+    ]
+  },
+  {
+    "objectID": "data/export.html#flr-objects",
+    "href": "data/export.html#flr-objects",
+    "title": "Truth and export",
+    "section": "FLR objects",
+    "text": "FLR objects\nas_flr() returns one species and iteration as FLR objects:\n\nf &lt;- as_flr(dat, \"Lethrinus mahsena\", iter = 1)\nf\n#&gt; FLOSS data as FLR objects: Lethrinus mahsena - iteration 1 \n#&gt;   catch (FLQuants, t): traps, gillnet, linefish \n#&gt;   indices (FLIndices): traps, gillnet, linefish, survey \n#&gt;   effort (FLQuants, days): traps, gillnet, linefish \n#&gt;   lfd (FLQuants, len x year): traps, gillnet, linefish, survey \n#&gt;   lhpar: linf, k, t0, M, L50, L95, a, b, tmax, s \n#&gt;   JABBA3: jb3_data(x$catch, x$indices, auxiliary = x$effort)\n#&gt;   FLicc:  stocklen(x$lfd, x$lhpar); catch_by_gear = x$catch_by_gear\n\nThey go straight into the assessment packages:\n\n# FLicc: length data and life history\nstk &lt;- FLicc::stocklen(f$lfd[c(\"gillnet\", \"linefish\")], f$lhpar)\n# JABBA3: catch by fleet and the indices\njb  &lt;- JABBA3::jb3_data(f$catch, f$indices, stock = \"emperor\", auxiliary = f$effort)\n\nThe article From FLOSS to FLicc covers the FLicc route step by step. The FLacc user guide uses FLOSS datasets for its data-moderate examples.",
+    "crumbs": [
+      "Observation data",
+      "Truth and export"
+    ]
+  },
+  {
+    "objectID": "data/indices.html",
+    "href": "data/indices.html",
+    "title": "Catch, effort and abundance indices",
+    "section": "",
+    "text": "library(FLOSS)\nlibrary(ggplot2)\nfy &lt;- load_fishery(\"reef_3fleets\")\nom &lt;- build_om(load_species(\"lethrinus_mahsena\"), fy, nsim = 20)\nTo see what a setting does, this page samples the same stock twice and changes only that setting. The same seed gives the same random numbers, so every difference comes from the change.",
+    "crumbs": [
+      "Observation data",
+      "Catch, effort and abundance indices"
+    ]
+  },
+  {
+    "objectID": "data/indices.html#catch-and-effort",
+    "href": "data/indices.html#catch-and-effort",
+    "title": "Catch, effort and abundance indices",
+    "section": "Catch and effort",
+    "text": "Catch and effort\n\n\n\n\n\n\n\n\nSetting\nDefault\nMeaning\n\n\n\n\ncatch_cv\n0.1\nlognormal observation error of the catch\n\n\ncatch_bias, catch_bias_from\n0, NULL\nshare of the catch not reported, and the year it starts\n\n\neffort_cv\n0.1\nobservation error of the effort\n\n\neffort_days\n1000\nfishing days at relative effort 1\n\n\n\n\nd0 &lt;- sample_data(om, reef_oem(), iters = 1, seed = 1)\nd1 &lt;- sample_data(om, reef_oem(catch_bias = c(traps = 0, gillnet = 0, linefish = 0.4), catch_bias_from = 2010),\n                  iters = 1, seed = 1)\n\n\nplot_obs(d0, what = \"catch\", truth = TRUE)\n\n\n\n\nReported catch (points) and true catch (dashed): observation error only\n\n\n\n\n\nplot_obs(d1, what = \"catch\", truth = TRUE)\n\n\n\n\nThe same stock with 40% of the linefish catch unreported from 2010\n\n\n\n\nIn the second plot the reported linefish catch drops in 2010 and stays low. Without the dashed line there is nothing in the catch series to say whether fishing fell or reporting did; the reported effort, which shows no step in 2010, is the clue.",
+    "crumbs": [
+      "Observation data",
+      "Catch, effort and abundance indices"
+    ]
+  },
+  {
+    "objectID": "data/indices.html#cpue",
+    "href": "data/indices.html#cpue",
+    "title": "Catch, effort and abundance indices",
+    "section": "CPUE",
+    "text": "CPUE\nCPUE follows the vulnerable biomass of the fleet, Iy∝VByβηyeϵyI_y \\propto VB_y^{\\beta}\\,\\eta_y\\,e^{\\epsilon_y}, with autocorrelated errors ϵy=ρϵy−1+1−ρ2δy\\epsilon_y = \\rho\\,\\epsilon_{y-1} + \\sqrt{1-\\rho^2}\\,\\delta_y:\n\n\n\n\n\n\n\n\nSetting\nDefault\nMeaning\n\n\n\n\ncpue_cv\n0.2\nSD of the errors (log scale)\n\n\ncpue_rho\n0.3\nautocorrelation: how long an error persists\n\n\ncpue_beta\n1\nbelow 1, CPUE falls more slowly than biomass (hyperstability)\n\n\ncpue_creep\nTRUE\neffort creep is carried into CPUE\n\n\ncpue_q_step\nNULL\na step in catchability in a given year\n\n\n\n\nAutocorrelation\nA fleet that returns to the same grounds repeats its errors. Three series of 40 years from the same stock, with independent and with strongly autocorrelated errors of the same size:\n\nac_runs &lt;- do.call(rbind, lapply(c(0, 0.9), function(rho) {\n  d &lt;- sample_data(om, oem_settings(fy, tail = 40, cpue_rho = rho, survey = NULL), iters = 1:3, seed = 4)$cpue\n  cbind(d[d$source == \"linefish\", ], rho = paste(\"rho =\", rho))\n}))\nac_runs$error &lt;- log(ac_runs$index / ac_runs$index_true)\nac_runs$error &lt;- ac_runs$error - ave(ac_runs$error, ac_runs$rho, ac_runs$iter)\n\n\nggplot(ac_runs, aes(year, error, colour = factor(iter))) + geom_hline(yintercept = 0, colour = \"grey60\") +\n  geom_line() + geom_point(size = 1) + facet_wrap(~rho) +\n  scale_colour_manual(values = c(\"#0A5F78\", \"#B05A00\", \"#5B4A9E\")) +\n  labs(x = \"Year\", y = \"log(observed / true index), centred\", colour = \"Iteration\") + theme_bw() +\n  theme(legend.position = \"bottom\")\n\n\n\n\n\n\n\n\nOn the right, errors run above or below zero for many years. Such a run looks like a trend in the stock, and a longer series adds less information than its number of years suggests.\n\n\nEffort creep\nWith 3% creep a year in the linefish fleet, F rises but nominal effort does not:\n\nfy_creep &lt;- reef_fishery(creep = c(traps = 0, gillnet = 0, linefish = 0.03))\nom_creep &lt;- build_om(load_species(\"lethrinus_mahsena\"), fy_creep, nsim = 20)\nd_creep  &lt;- sample_data(om_creep, oem_settings(fy_creep, tail = 50, survey = survey_settings(years = c(1976, 2025))),\n                        iters = 1, seed = 1)\n\n\nx &lt;- rbind(d_creep$cpue[d_creep$cpue$source == \"linefish\", c(\"year\", \"source\", \"index\")],\n           d_creep$survey[, c(\"year\", \"source\", \"index\")])\nssb1 &lt;- data.frame(year = as.numeric(dimnames(om_creep$stock)$year), source = \"true SSB\",\n                   index = c(ssb(om_creep$stock)[, , , , , 1]))\nx &lt;- rbind(x, ssb1[ssb1$year &gt;= 1976, ])\nx$rel &lt;- x$index / ave(x$index, x$source, FUN = function(v) mean(v[1:5]))\n\n\nggplot(x, aes(year, rel, colour = source, linewidth = source)) + geom_line() +\n  scale_colour_manual(values = c(linefish = \"#5B4A9E\", survey = \"#0A5F78\", `true SSB` = \"grey40\")) +\n  scale_linewidth_manual(values = c(linefish = 0.7, survey = 0.7, `true SSB` = 1.3)) +\n  labs(x = \"Year\", y = \"Relative to the first five years\", colour = NULL, linewidth = NULL) + theme_bw() +\n  theme(legend.position = \"bottom\")\n\n\n\n\n\n\n\n\n\nend &lt;- subset(x, year &gt; 2020)\nround(tapply(end$rel, end$source, mean), 2)      # mean of the last five years, relative to the first five\n#&gt; linefish   survey true SSB \n#&gt;     0.33     0.12     0.11\n\nThe linefish CPUE shows a much smaller decline than the spawning biomass and the survey: it is hyperstable. Nothing in the CPUE series itself reveals it; the disagreement with the survey does.",
+    "crumbs": [
+      "Observation data",
+      "Catch, effort and abundance indices"
+    ]
+  },
+  {
+    "objectID": "data/indices.html#survey",
+    "href": "data/indices.html#survey",
+    "title": "Catch, effort and abundance indices",
+    "section": "Survey",
+    "text": "Survey\nA fishery-independent index with its own timing, selectivity and errors:\n\n\n\n\n\n\n\n\nSetting of survey_settings()\nDefault\nMeaning\n\n\n\n\nyears\nthe last years\nfirst and last survey year\n\n\ntiming\n0\ntime of the year (0 = January)\n\n\ncv, rho\n0.25, 0\nsize and autocorrelation of the errors\n\n\nsel\nlogistic, 0.2 and 0.3\nselectivity, with lengths as shares of L∞L_\\infty so that one survey fits all species\n\n\nlfd, ess_age, ess_len, bio_n\nTRUE, 50, 500, 0\nlength and biological samples from the survey\n\n\nq_step\nNULL\na step in catchability (new vessel or gear)\n\n\n\n\noem_q &lt;- reef_oem(survey = survey_settings(years = c(2001, 2025), cv = 0.1, q_step = c(2014, 1.6)))\nd_q   &lt;- sample_data(om, oem_q, iters = 1, seed = 1)\n\n\nplot_obs(d_q, what = \"index\", truth = TRUE)\n\n\n\n\nA new survey gear in 2014 raises catchability by 60%: a step in one index that no other series shows\n\n\n\n\nsurvey = NULL in oem_settings() removes the survey.\n\n\n\n\n\n\nWarning flags\n\n\n\nAn index that stays high while the others fall (creep, hyperstability), or a step in one year and one series only (catchability), is not stock dynamics. planted_artefacts() lists what the settings plant, and the list goes into the answer key:\n\n\n\nplanted_artefacts(oem_q, fy)\n#&gt;                        artefact    where           detail\n#&gt; 1 autocorrelated CPUE residuals linefish       rho = 0.60\n#&gt; 2      survey catchability step   survey x 1.60 from 2014",
+    "crumbs": [
+      "Observation data",
+      "Catch, effort and abundance indices"
+    ]
+  },
+  {
+    "objectID": "examples/emperor.html",
+    "href": "examples/emperor.html",
+    "title": "Reef emperor: a test data set",
+    "section": "",
+    "text": "library(FLOSS)\nlibrary(ggplot2)\nPurpose. One stock with catch from the start of the fishery, a survey, and recent length samples from three gears: a typical data-moderate case, to be fitted with FLacc or FLicc and compared with the truth.",
+    "crumbs": [
+      "Worked examples",
+      "Reef emperor: a test data set"
+    ]
+  },
+  {
+    "objectID": "examples/emperor.html#operating-model",
+    "href": "examples/emperor.html#operating-model",
+    "title": "Reef emperor: a test data set",
+    "section": "Operating model",
+    "text": "Operating model\nThe data will be used with length-based models, so the OM has growth morphs:\n\nfy &lt;- load_fishery(\"reef_3fleets\")\nsp &lt;- load_species(\"lethrinus_mahsena\")\nom &lt;- build_om(sp, fy, nsim = 20, gtg = gtg_settings(n = 15, cv = 0.1))\nstatus_table(om, summary = TRUE)\n#&gt;             species year   B_Bmsy   F_Fmsy     C_MSY      status p_healthy\n#&gt; 1 Lethrinus mahsena 2025 1.011729 1.017379 0.9446282 Overfishing       0.4\n\n\nplot_om(om)",
+    "crumbs": [
+      "Worked examples",
+      "Reef emperor: a test data set"
+    ]
+  },
+  {
+    "objectID": "examples/emperor.html#sampling",
+    "href": "examples/emperor.html#sampling",
+    "title": "Reef emperor: a test data set",
+    "section": "Sampling",
+    "text": "Sampling\n\noem &lt;- oem_settings(fy,\n  tail        = c(traps = 5, gillnet = 10, linefish = 15),\n  effort_days = c(traps = 4000, gillnet = 1500, linefish = 3000),\n  cpue_rho    = c(traps = 0.3, gillnet = 0.3, linefish = 0.6),\n  lfd_ess_age = c(traps = 50, gillnet = 50, linefish = 80),\n  lfd_ess_len = c(traps = 400, gillnet = 400, linefish = 800),\n  survey      = survey_settings(years = c(2001, 2025), cv = 0.2, ess_age = 50, ess_len = 500))\ndat &lt;- sample_data(om, oem, iters = 1:10, seed = 26)\n\n\nplot_availability(dat)",
+    "crumbs": [
+      "Worked examples",
+      "Reef emperor: a test data set"
+    ]
+  },
+  {
+    "objectID": "examples/emperor.html#look-at-the-data",
+    "href": "examples/emperor.html#look-at-the-data",
+    "title": "Reef emperor: a test data set",
+    "section": "Look at the data",
+    "text": "Look at the data\nPretend not to know the truth:\n\nplot_obs(dat, what = \"index\")\n\n\n\n\n\n\n\n\n\nplot_lfd(dat, type = \"ridge\", source = c(\"linefish\", \"survey\"), cohorts = TRUE)\n\n\n\n\n\n\n\n\nThen compare the survey with the true spawning biomass of the same iteration, both relative to their means:\n\ns  &lt;- dat$survey[dat$survey$iter == 1, ]\nb  &lt;- c(ssb(om$stock)[, ac(s$year), , , , 1])\ncmp &lt;- rbind(data.frame(year = s$year, what = \"survey index\", value = s$index / mean(s$index)),\n             data.frame(year = s$year, what = \"true SSB\", value = b / mean(b)))\n\n\nggplot(cmp, aes(year, value, colour = what)) + geom_line(linewidth = 0.9) + geom_point() +\n  scale_colour_manual(values = c(\"#0A5F78\", \"grey40\")) +\n  labs(x = \"Year\", y = \"Relative to the mean\", colour = NULL) + theme_bw() + theme(legend.position = \"bottom\")",
+    "crumbs": [
+      "Worked examples",
+      "Reef emperor: a test data set"
+    ]
+  },
+  {
+    "objectID": "examples/emperor.html#export",
+    "href": "examples/emperor.html#export",
+    "title": "Reef emperor: a test data set",
+    "section": "Export",
+    "text": "Export\n\nout &lt;- export_data(dat, file.path(tempdir(), \"emperor\"), format = c(\"csv\", \"rds\"), answer_key = TRUE)\nlist.files(file.path(out, \"iter_01\"))\n#&gt; [1] \"bio.csv\"       \"catch.csv\"     \"cpue.csv\"      \"effort.csv\"   \n#&gt; [5] \"floss_flr.rds\" \"lfd.csv\"       \"lhpars.csv\"    \"survey.csv\"\nflr &lt;- as_flr(dat, iter = 1)\nnames(flr)\n#&gt;  [1] \"species\"       \"iter\"          \"catch\"         \"catch_total\"  \n#&gt;  [5] \"indices\"       \"effort\"        \"lfd\"           \"lfd_raised\"   \n#&gt;  [9] \"lhpar\"         \"catch_by_gear\"\n\nThe emperor page of the FLacc guide assesses a stock of this kind and compares the estimates with the truth.",
+    "crumbs": [
+      "Worked examples",
+      "Reef emperor: a test data set"
+    ]
+  },
+  {
+    "objectID": "examples/index.html",
+    "href": "examples/index.html",
+    "title": "Worked examples",
+    "section": "",
+    "text": "Example\nWhat it shows\n\n\n\n\nReef emperor: a test data set\na shipped species and fishery; growth morphs; one dataset for an integrated assessment (the data-moderate case of the FLacc guide)\n\n\nA grouper fishery from scratch\nyour own species and fleets; tuning to a target status; checking whether the data carry the signal\n\n\n\nBoth follow the same order, and so can your own:\n\nPurpose. What should the data show, and to whom?\nFishery and species: specify, plot, check.\nOperating model: build, look at the truth, tune, and build again.\nSampling: years, sample sizes, errors.\nLook at the data as if you did not know the truth, then compare.\nExport, with the answer key apart.",
+    "crumbs": [
+      "Worked examples"
+    ]
+  },
+  {
+    "objectID": "om/build.html",
+    "href": "om/build.html",
+    "title": "Building and checking",
+    "section": "",
+    "text": "library(FLOSS)\nlibrary(ggplot2)\nfy &lt;- load_fishery(\"reef_3fleets\")\nom &lt;- build_om(load_species(\"lethrinus_mahsena\"), fy, nsim = 50)\nom\n#&gt; FLOSS operating model: Lethrinus mahsena \n#&gt;   fishery: reef_3fleets ( traps, gillnet, linefish )\n#&gt;   years: 1971 - 2025  iterations: 50 \n#&gt;   refpts: Fmsy=0.113, Bmsy=4660, Bthr=2330, Blim=1170, MSY=970, B0=14800 \n#&gt;   final year (median): B/Bmsy = 0.84  F/Fmsy = 1.02\nnsim is the number of iterations. Each is one possible history of the same stock: same biology and fishery, different recruitment and effort noise. Each can become one dataset. Twenty are enough to design an example; use 100 or more for a simulation test.\nbuild_oms() does the same for several species with one shared effort realisation.",
+    "crumbs": [
+      "Operating model",
+      "Building and checking"
+    ]
+  },
+  {
+    "objectID": "om/build.html#what-is-in-the-object",
+    "href": "om/build.html#what-is-in-the-object",
+    "title": "Building and checking",
+    "section": "What is in the object",
+    "text": "What is in the object\n\n\n\n\n\n\n\nElement\nContent\n\n\n\n\nom$stock\nFLStockR: numbers, F, weights, maturity and M at age, with reference points in om$stock@refpts\n\n\nom$sr\nthe Beverton-Holt stock-recruitment relationship\n\n\nom$fapic, om$f_fleet\napical F and F at age by fleet (FLQuants)\n\n\nom$effort, om$efficiency\nnominal effort and efficiency by fleet\n\n\nom$species, om$fishery\nthe specifications it was built from\n\n\n\nThey are standard FLR objects, so FLCore, FLBRP, FLRef and mse functions work on them directly:\n\nom$stock@refpts\n#&gt; An object of class \"FLPar\"\n#&gt; params\n#&gt;     Fmsy     Bmsy     Bthr     Blim      MSY       B0 \n#&gt; 1.13e-01 4.66e+03 2.33e+03 1.17e+03 9.70e+02 1.48e+04 \n#&gt; units:  NA\nssb(om$stock)[, ac(2021:2025), , , , 1]\n\nAn object of class \"FLQuant\"\n, , unit = unique, season = all, area = unique\n\n     year\nage   2021 2022 2023 2024 2025\n  all 3654 3638 3676 3500 3223\n\nunits:  t \n\ncatch_fleet(om)$linefish[, ac(2021:2025), , , , 1]       # catch of one fleet, t\n\nAn object of class \"FLQuant\"\n, , unit = unique, season = all, area = unique\n\n     year\nage   2021 2022 2023 2024 2025\n  all 270  212  256  249  219 \n\nunits:  t",
+    "crumbs": [
+      "Operating model",
+      "Building and checking"
+    ]
+  },
+  {
+    "objectID": "om/build.html#checks-before-sampling",
+    "href": "om/build.html#checks-before-sampling",
+    "title": "Building and checking",
+    "section": "Checks before sampling",
+    "text": "Checks before sampling\n\nDoes the history look as intended?\n\nplot_om(om)\n\n\n\n\n\n\n\n\nThe stock should start near its unfished level, and the last years should show the status you want the data to carry.\n\n\nWho fishes, and when?\n\nplot_fleets(om)\n\n\n\n\n\n\n\nplot_fleets(om, what = \"catch\")\n\n\n\n\n\n\n\n\nF relative to FMSYF_{MSY} by fleet (top) and the catch (bottom). Compare the two: a dome-shaped gear can take much of the catch at a moderate F.\n\n\nIs the stock at equilibrium?\n\nplot_eq(om)\n\n\n\n\n\n\n\n\nThe curves are where the stock would settle if fished at each level for a long time; the points are the simulated years. While a stock is fished down, catches lie above the curve, because accumulated biomass is being removed. Methods that assume equilibrium are tested by exactly these years.\n\n\nHow variable is recruitment?\n\nplot_srr(om)\n\n\n\n\n\n\n\n\n\n\nWhat does each fleet see?\n\nplot_ssb_vb(om)\n\n\n\n\n\n\n\n\nCPUE and length samples follow the part of the stock a gear can catch, its vulnerable biomass, not the spawning biomass. Where the two diverge, a perfect index from that gear is still a poor index of spawners.",
+    "crumbs": [
+      "Operating model",
+      "Building and checking"
+    ]
+  },
+  {
+    "objectID": "om/build.html#tuning",
+    "href": "om/build.html#tuning",
+    "title": "Building and checking",
+    "section": "Tuning",
+    "text": "Tuning\nChange one thing at a time and compare. To fish the emperor harder, scale its catchability; the fishery and the other species stay as they are:\n\nsp &lt;- load_species(\"lethrinus_mahsena\")\nsp$relq &lt;- lapply(sp$relq, function(q) 1.5 * q)\nom_hard &lt;- build_om(sp, fy, nsim = 50)\nboth &lt;- rbind(cbind(run = \"as shipped\", status_table(om, summary = TRUE)),\n              cbind(run = \"relq x 1.5\", status_table(om_hard, summary = TRUE)))\nboth[, c(\"run\", \"B_Bmsy\", \"F_Fmsy\")]\n#&gt;          run    B_Bmsy   F_Fmsy\n#&gt; 1 as shipped 0.8397028 1.017863\n#&gt; 2 relq x 1.5 0.4160573 1.526795\n\n\nmed &lt;- function(o, run) data.frame(run = run, year = as.numeric(dimnames(o$stock)$year),\n  B_Bmsy = apply(matrix(c(ssb(o$stock)), ncol = 50), 1, median) / c(o$stock@refpts[\"Bmsy\"])[1])\nggplot(rbind(med(om, \"as shipped\"), med(om_hard, \"relq x 1.5\")), aes(year, B_Bmsy, colour = run)) +\n  geom_hline(yintercept = 1, linetype = 2, colour = \"grey50\") + geom_line(linewidth = 1) +\n  scale_colour_manual(values = c(\"#0A5F78\", \"#B0402A\")) +\n  labs(x = \"Year\", y = \"SSB / Bmsy (median)\", colour = NULL) + theme_bw() + theme(legend.position = \"bottom\")\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nCheck\n\n\n\nStatus in the last year, catch by fleet, and the spread between iterations. If all iterations look alike, every dataset teaches the same lesson; if they spread over all of the Kobe plot, no single dataset represents the scenario.\n\n\nWith the truth in place, the next tab generates the observation data.",
+    "crumbs": [
+      "Operating model",
+      "Building and checking"
+    ]
+  },
+  {
+    "objectID": "om/index.html",
+    "href": "om/index.html",
+    "title": "Building an operating model",
+    "section": "",
+    "text": "library(FLOSS)\nlibrary(ggplot2)\nA FLOSS operating model is built from two specifications and one call:\nThe rule for where a choice goes: if it is the same for all species it belongs to the fishery; if it describes one species, or how a fleet meets that species, to the species; if it is about the simulation itself (number of iterations, autocorrelated recruitment, growth morphs) it is an argument of build_om(). How the stock is observed is not part of the operating model at all: that is the observation model.",
+    "crumbs": [
+      "Operating model",
+      "Building an operating model"
+    ]
+  },
+  {
+    "objectID": "om/index.html#the-model",
+    "href": "om/index.html#the-model",
+    "title": "Building an operating model",
+    "section": "The model",
+    "text": "The model\nOne equation links the elements. The apical fishing mortality of species ss by fleet ff in year yy is\nFs,f,y=qs,fFMSY,sηf,yEf,y\nF_{s,f,y} = q_{s,f}\\; F_{MSY,s}\\; \\eta_{f,y}\\; E_{f,y}\n\nwith relative catchability qq (from the species), efficiency η\\eta and nominal effort EE (from the fishery). A fleet with q=1q = 1 and effort 1 alone fishes the species at about FMSYF_{MSY}. Then:\n\nCalibration. The equilibrium model is scaled so that its MSY equals the species’ target MSY.\nFishing. F at age is apical F times the fleet’s selectivity at age, summed over fleets.\nProjection. The stock starts near its unfished state and is projected with Beverton-Holt recruitment and lognormal deviations.\nReference points are those of the fleet mix that actually fished the stock.",
+    "crumbs": [
+      "Operating model",
+      "Building an operating model"
+    ]
+  },
+  {
+    "objectID": "om/index.html#from-specifications-to-stocks",
+    "href": "om/index.html#from-specifications-to-stocks",
+    "title": "Building an operating model",
+    "section": "From specifications to stocks",
+    "text": "From specifications to stocks\nThe reef fishery that ships with FLOSS, with its four species:\n\nfy &lt;- load_fishery(\"reef_3fleets\")\nspecies_library()[, c(\"id\", \"common_name\", \"msy\")]\n#&gt;                          id             common_name  msy\n#&gt; 1 carcharhinus_melanopterus     Blacktip reef shark   75\n#&gt; 2         lethrinus_mahsena         Mahsena emperor 1000\n#&gt; 3            lutjanus_bohar    Two-spot red snapper  600\n#&gt; 4             siganus_sutor Whitespotted rabbitfish  750\noms &lt;- build_oms(species_library()$id, fy, nsim = 50)\n\n\nplot_om(oms)\n\n\n\n\n\n\n\n\nAll four species met the same effort, but not with the same result. F peaks in the late 1990s where the linefish dominate (emperor, snapper) and much less for the rabbitfish, which the linefish hardly catch: each fleet fishes each species with its own catchability and selectivity. status_table() summarises the last year:\n\nstatus_table(oms, summary = TRUE)\n#&gt;                     species year    B_Bmsy    F_Fmsy     C_MSY\n#&gt; 1 Carcharhinus melanopterus 2025 1.1823643 0.9663147 1.1049934\n#&gt; 2         Lethrinus mahsena 2025 0.8397028 1.0178634 0.9045965\n#&gt; 3            Lutjanus bohar 2025 1.2612038 0.6813091 0.8414856\n#&gt; 4             Siganus sutor 2025 1.6067220 0.5335381 0.6793595\n#&gt;                       status p_healthy\n#&gt; 1                    Healthy      0.52\n#&gt; 2 Overfished and overfishing      0.22\n#&gt; 3                    Healthy      0.86\n#&gt; 4                    Healthy      0.82\n\nThe next pages go through the fishery, the species, building and checking an operating model, and growth morphs for length-based work.",
+    "crumbs": [
+      "Operating model",
+      "Building an operating model"
+    ]
+  },
+  {
+    "objectID": "om/species.html",
+    "href": "om/species.html",
+    "title": "Species",
+    "section": "",
+    "text": "library(FLOSS)\nlibrary(ggplot2)\noptions(FLOSS.user_dir = file.path(tempdir(), \"floss_user\"))   # keep this guide's species out of your library\nA species holds its biology and how each fleet meets it. Four reef species ship with FLOSS, with life histories from FishLife:\nspecies_library()[, c(\"id\", \"common_name\", \"msy\", \"source\")]\n#&gt;                          id             common_name  msy  source\n#&gt; 1 carcharhinus_melanopterus     Blacktip reef shark   75 example\n#&gt; 2         lethrinus_mahsena         Mahsena emperor 1000 example\n#&gt; 3            lutjanus_bohar    Two-spot red snapper  600 example\n#&gt; 4             siganus_sutor Whitespotted rabbitfish  750 example\nsp &lt;- load_species(\"lethrinus_mahsena\")\nsp\n#&gt; FLOSS species: Lethrinus mahsena (Mahsena emperor)\n#&gt;   MSY = 1000  productivity: Intermediate \n#&gt;   life history: linf=60.1, k=0.192, t0=-0.1, a=0.01, b=3.04, lm=32, tm=3.85, tmax=23, M=0.32, s=0.647, sigR=0.466, rho=0.679 \n#&gt;     fleet                               selectivity relq\n#&gt;     traps dnormal(Lpeak=22, sd_left=6, sd_right=15)  0.3\n#&gt;   gillnet                 normal(Lpeak=35, sd=10.5)  1.2\n#&gt;  linefish                  logistic(L50=38, L95=48)  1.0",
+    "crumbs": [
+      "Operating model",
+      "Species"
+    ]
+  },
+  {
+    "objectID": "om/species.html#life-history",
+    "href": "om/species.html#life-history",
+    "title": "Species",
+    "section": "Life history",
+    "text": "Life history\n\n\n\n\n\n\n\n\nParameter\nMeaning\nUnit\n\n\n\n\nlinf, k, t0\nvon Bertalanffy growth\ncm, per year, years\n\n\na, b\nweight at length, W=aLbW = aL^b\ng, cm\n\n\nlm, tm\nlength and age at 50% maturity; tm is computed from lm when it is missing\ncm, years\n\n\ntmax\nmaximum age, also the plus group\nyears\n\n\nM\nnatural mortality\nper year\n\n\ns\nsteepness of the Beverton-Holt relationship\n0.2-1\n\n\nsigR, rho\nSD and autocorrelation of the recruitment deviations\nlog scale\n\n\n\nGrowth of the four species, with the length and age at maturity:\n\nsps &lt;- lapply(species_library()$id, load_species)\ng &lt;- do.call(rbind, lapply(sps, function(s) {\n  age &lt;- seq(0, s$lh$tmax, by = 0.1)\n  data.frame(species = s$species, age = age, len = s$lh$linf * (1 - exp(-s$lh$k * (age - s$lh$t0))))\n}))\nm &lt;- do.call(rbind, lapply(sps, function(s) data.frame(species = s$species, age = s$lh$tm, len = s$lh$lm)))\n\n\nggplot(g, aes(age, len)) + geom_line(linewidth = 0.9, colour = \"#0A5F78\") +\n  geom_point(data = m, size = 3, colour = \"#B0402A\") +\n  facet_wrap(~species, scales = \"free\") + labs(x = \"Age (years)\", y = \"Length (cm)\",\n    caption = \"Point: 50% maturity\") + theme_bw() + theme(strip.text = element_text(face = \"italic\"))\n\n\n\n\n\n\n\n\nThe point must lie on the curve: age and length at maturity are one piece of information, not two. Leave tm = NA and FLOSS keeps them consistent (amat_from_lm()).",
+    "crumbs": [
+      "Operating model",
+      "Species"
+    ]
+  },
+  {
+    "objectID": "om/species.html#selectivity",
+    "href": "om/species.html#selectivity",
+    "title": "Species",
+    "section": "Selectivity",
+    "text": "Selectivity\nSelectivity is defined on length, in one of three shapes, and converted to age through growth:\n\nL &lt;- seq(5, 70, by = 0.5)\nshapes &lt;- list(\n  \"logistic: L50, L95\"              = selectivity(\"logistic\", L50 = 30, L95 = 36),\n  \"normal: Lpeak, sd\"               = selectivity(\"normal\", Lpeak = 35, sd = 6),\n  \"dnormal: Lpeak, sd_left, sd_right\" = selectivity(\"dnormal\", Lpeak = 30, sd_left = 4, sd_right = 14))\nsel_len &lt;- function(s, L) switch(s$type,\n  logistic = 1 / (1 + exp(-log(19) * (L - s$L50) / (s$L95 - s$L50))),\n  normal   = exp(-(L - s$Lpeak)^2 / (2 * s$sd^2)),\n  dnormal  = exp(-(L - s$Lpeak)^2 / (2 * ifelse(L &lt; s$Lpeak, s$sd_left, s$sd_right)^2)))\nd &lt;- do.call(rbind, lapply(names(shapes), function(n) data.frame(shape = n, len = L, sel = sel_len(shapes[[n]], L))))\n\n\nggplot(d, aes(len, sel)) + geom_line(linewidth = 1, colour = \"#0A5F78\") + facet_wrap(~shape) +\n  labs(x = \"Length (cm)\", y = \"Selectivity\") + theme_bw()\n\n\n\n\n\n\n\n\nUse a logistic curve for gears that keep the largest fish (hook and line, most surveys) and a dome for gears that let them escape or never meet them (traps, gillnets). The emperor’s three gears, at length and converted to age:\n\nFLRef::plot_sel_la(species_sel(sp), age_by = 2, len_by = 10)\n\n\n\n\n\n\n\n\nSelectivity decides more than the shape of the length data. The same stock has a different yield curve under each gear:\n\nplot_eq_selectivity(sp, sp$sel)",
+    "crumbs": [
+      "Operating model",
+      "Species"
+    ]
+  },
+  {
+    "objectID": "om/species.html#relative-catchability",
+    "href": "om/species.html#relative-catchability",
+    "title": "Species",
+    "section": "Relative catchability",
+    "text": "Relative catchability\nrelq sets how hard each fleet fishes this species per unit of effort, relative to its own FMSYF_{MSY}:\n\nunlist(sp$relq)\n#&gt;    traps  gillnet linefish \n#&gt;      0.3      1.2      1.0\n\nIt is the main tuning parameter: multiply all values by 1.2 and the species is fished 20% harder throughout; change their proportions and the catch shifts between gears. The fishery’s effort stays as it is, so the other species are not affected.",
+    "crumbs": [
+      "Operating model",
+      "Species"
+    ]
+  },
+  {
+    "objectID": "om/species.html#your-own-species",
+    "href": "om/species.html#your-own-species",
+    "title": "Species",
+    "section": "Your own species",
+    "text": "Your own species\nGive the life history, a target MSY, and one selectivity and one relq for every fleet of the fishery:\n\ngibbus &lt;- species(\"Lutjanus gibbus\", common_name = \"Humpback red snapper\",\n  lh  = list(linf = 45, k = 0.3, t0 = -0.1, a = 0.015, b = 3.05, lm = 25, tm = NA, tmax = 18,\n             M = 0.35, s = 0.7, sigR = 0.5, rho = 0.3),\n  msy = 400,\n  sel = list(traps    = selectivity(\"dnormal\", Lpeak = 20, sd_left = 3, sd_right = 6),\n             gillnet  = selectivity(\"normal\", Lpeak = 28, sd = 4),\n             linefish = selectivity(\"logistic\", L50 = 26, L95 = 31)),\n  relq = c(traps = 0.3, gillnet = 0.4, linefish = 0.8))\nsave_species(gibbus)                      # your own library (plain YAML)\nspecies_library()[, c(\"id\", \"msy\", \"source\")]\n#&gt;                          id  msy  source\n#&gt; 1 carcharhinus_melanopterus   75 example\n#&gt; 2         lethrinus_mahsena 1000 example\n#&gt; 3            lutjanus_bohar  600 example\n#&gt; 4             siganus_sutor  750 example\n#&gt; 5           lutjanus_gibbus  400    user\n\n\nFLRef::plot_sel_la(species_sel(gibbus), age_by = 2, len_by = 5)\n\n\n\n\n\n\n\n\n(The values are illustrative.) Starting from a copy is often easier: modifyList(sp$lh, list(linf = 45, lm = 25, tm = NA)) changes only what differs.\n\n\n\n\n\n\nCheck\n\n\n\nIs M consistent with tmax? Is lm well below linf? Does at least one gear or the survey select the large fish? If no gear does, no length sample can show how many are left.",
+    "crumbs": [
+      "Operating model",
+      "Species"
+    ]
+  }
+]

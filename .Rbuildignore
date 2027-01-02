@@ -9,3 +9,4 @@
 ^guide_html$
 ^floss-.*\.(Rmd|html)$
 ^floss-.*_files$
+^guide$

@@ -1,0 +1,100 @@
+---
+title: "Fishery"
+subtitle: "Fleets, years and effort: what all species have in common"
+---
+
+```{r}
+#| message: false
+library(FLOSS)
+library(ggplot2)
+```
+
+A fishery is a set of fleets with effort histories over the same years. It knows nothing about species, so the same
+fishery can be used for any number of them.
+
+```{r}
+fy <- load_fishery("reef_3fleets")
+fy
+```
+
+```{r}
+#| fig-height: 5.5
+plot_effort(fy, nsim = 50)
+```
+
+The band is the 90% interval over iterations; the thin lines are single iterations. `plot_effort()` needs no operating
+model, so the effort history can be settled first.
+
+## Effort trends
+
+`effort_trend()` describes a fleet's development: effort starts at `e0`, rises to a peak `fhi` at the first break, and
+moves to a later level `flo` by the second. Breaks are fractions of the time series. Four typical histories:
+
+```{r}
+yrs <- 1980:2025
+tr <- list(
+  "developed, then managed"  = effort_trend(e0 = 0.05, fhi = 1.5, flo = 0.7, breaks = c(0.5, 0.75)),
+  "still expanding"          = effort_trend(e0 = 0.05, fhi = 0.8, flo = 1.6, breaks = c(0.5, 0.99)),
+  "boom and bust"            = effort_trend(e0 = 0.05, fhi = 2.5, flo = 0.2, breaks = c(0.4, 0.55)),
+  "late entrant"             = effort_trend(e0 = 0,    fhi = 0.05, flo = 1.2, breaks = c(0.6, 0.8)))
+d <- do.call(rbind, lapply(names(tr), function(n)
+  data.frame(history = n, year = yrs, effort = trend_values(tr[[n]], yrs))))
+```
+
+```{r}
+ggplot(d, aes(year, effort)) + geom_line(linewidth = 1, colour = "#0A5F78") +
+  facet_wrap(~history) + labs(x = "Year", y = "Relative effort") + theme_bw()
+```
+
+Any other history is given year by year with `effort_trend("values", values = )`.
+
+## Effort noise
+
+| Argument | Meaning |
+|---|---|
+| `sigmaE` | SD of the year-to-year variation around the trend (log scale), one value or one per fleet |
+| `Escale` | overall effort multiplier for all fleets and years |
+| `Escale_cv` | CV of a multiplier that differs between iterations: some histories are fished harder than others |
+| `management` | step changes of a fleet's effort from a given year, e.g. `list(list(fleet = "gillnet", mult = 0.5, from = 2002))` |
+| `seed` | the random numbers of the fishery; the same seed gives the same effort |
+
+The noise is drawn once for the fishery and **shared by all species**. A year of high trap effort is a year of high trap
+F for every species the traps catch, as in a real mixed fishery.
+
+## Effort creep
+
+Creep raises a fleet's efficiency by a constant percentage per year. It increases fishing mortality but is not visible
+in the nominal effort that fishers report.
+
+```{r}
+#| fig-height: 5.5
+fy_creep <- reef_fishery(creep = c(traps = 0, gillnet = 0, linefish = 0.02))
+plot_effort(fy_creep, nsim = 50, efficiency = TRUE)
+```
+
+With 2% a year, the effective effort of the linefish fleet ends well above the nominal one. This gap is what makes CPUE
+hyperstable; the [indices page](../data/indices.qmd#effort-creep) shows the consequence in the data.
+
+## Your own fishery
+
+Two gears over 46 years, the second of them entering later, with 1% creep:
+
+```{r}
+my_fy <- fishery(
+  fleets = c("handline", "gillnet"), years = 1980:2025,
+  trends = list(handline = effort_trend(fhi = 1.5, flo = 1, breaks = c(0.5, 0.8)),
+                gillnet  = effort_trend(e0 = 0, fhi = 0.1, flo = 1, breaks = c(0.4, 0.7))),
+  sigmaE = 0.15, creep = c(handline = 0, gillnet = 0.01), name = "handline_gillnet", seed = 11)
+plot_effort(my_fy, nsim = 50, efficiency = TRUE)
+```
+
+Fleet names are free, but the species need a selectivity and a catchability for each of them
+([next page](species.qmd)). `write_spec(my_fy, "my_fishery.yaml")` saves the fishery as plain text, `read_spec()` reads
+it back. For teaching with a single gear, `one_gear_fishery()` with `one_gear_species()` makes effort equal to
+$F/F_{MSY}$.
+
+::: {.callout-tip}
+## Check
+Before adding species: does the effort of each fleet start low (the first year is assumed close to unfished), peak when
+you meant it to, and reach a sensible level in the last year?
+:::

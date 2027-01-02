@@ -1,0 +1,147 @@
+---
+title: "Length frequencies"
+subtitle: "Two-stage sampling, seasons, and what the length data can and cannot show"
+---
+
+```{r}
+#| message: false
+library(FLOSS)
+library(ggplot2)
+```
+
+```{r}
+fy <- load_fishery("reef_3fleets")
+om <- build_om(load_species("lethrinus_mahsena"), fy, nsim = 20)
+dat <- sample_data(om, reef_oem(), iters = 1:5, seed = 1)
+```
+
+Three views of the same samples. Histograms by year and gear, with the mean length of each age class dotted:
+
+```{r}
+#| fig-height: 6.5
+plot_lfd(dat, type = "bars", source = c("gillnet", "linefish", "survey"), years = 2020:2025, cohorts = TRUE)
+```
+
+Each gear shows a different part of the same stock: the gillnet lacks the large fish because of its dome-shaped
+selectivity, not because they are gone. Ridges along the time axis, with growth lines that real year classes follow:
+
+```{r}
+#| fig-height: 5
+plot_lfd(dat, type = "ridge", source = "linefish", cohorts = TRUE)
+```
+
+And all years and gears as bubbles:
+
+```{r}
+#| fig-height: 5
+plot_lfd(dat, type = "bubble", cohorts = TRUE)
+```
+
+## Two-stage sampling {#two-stage}
+
+Fish from one trip resemble one another. FLOSS therefore samples in two stages (`FLRef::lfd.sim()`): first `lfd_ess_age`
+trips (or hauls) from the catch, then `lfd_ess_len` fish from those trips. Measuring more fish from few trips does not
+repair the first stage. To see it, sample one year of one stock 100 times with the same 500 fish from 10 or from 200
+trips:
+
+```{r}
+one_year <- function(trips, rep)
+  lfd_annual(sample_data(om, oem_settings(fy, tail = 1, lfd_ess_age = trips, lfd_ess_len = 500, survey = NULL),
+                         iters = 1, seed = rep)$lfd)
+reps <- do.call(rbind, lapply(c(10, 200), function(tr) do.call(rbind, lapply(1:100, function(i) {
+  l <- one_year(tr, i); l <- l[l$source == "linefish", ]
+  data.frame(trips = tr, rep = i, len = l$len_mm / 10, n = l$n)
+}))))
+reps$design <- factor(paste(reps$trips, "trips, 500 fish"), levels = paste(c(10, 200), "trips, 500 fish"))
+```
+
+```{r}
+#| fig-height: 4.6
+ggplot(subset(reps, rep <= 3), aes(len, n)) + geom_col(fill = "#5B4A9E", width = diff(sort(unique(reps$len)))[1]) +
+  facet_grid(rep ~ design, labeller = labeller(rep = function(x) paste("sample", x))) +
+  labs(x = "Length (cm)", y = "Fish measured") + theme_bw()
+```
+
+```{r}
+ml <- aggregate(cbind(nl = n * len, n) ~ design + rep, reps, sum)
+ml$mean_len <- ml$nl / ml$n
+s <- aggregate(mean_len ~ design, ml, sd); names(s)[2] <- "sd_mean_len_cm"; s
+```
+
+```{r}
+#| fig-height: 3
+ggplot(ml, aes(mean_len, design)) + geom_jitter(height = 0.15, alpha = 0.5, colour = "#5B4A9E") +
+  labs(x = "Mean length of the sample (cm), 100 samples of the same catch", y = NULL) + theme_bw()
+```
+
+With few trips the samples are lumpy and the mean length moves by more, although the number of fish is the same. The
+effective sample size lies between the two numbers. Use realistic numbers of trips, and give an assessment model the
+effective rather than the measured sample size, or let it estimate the weight.
+
+## Seasons
+
+Fish grow through the year, so it matters when they are measured. `season_design()` spreads the samples over seasons:
+
+| Design | Call |
+|---|---|
+| balanced (default) | `season_design(4)` |
+| fixed imbalance | `season_design(4, share = c(0.7, 0.1, 0.1, 0.1))` |
+| shift from a year | `season_design(4, share = , shift = list(from = 2019, share = ))` |
+| opportunistic | `season_design(4, kappa = 5)` |
+| fewer samples from a year | `season_design(4, n_mult = list(from = 2020, mult = 0.3))` |
+| missing years | `season_design(4, p_missing = 0.2)` |
+
+A programme that moved from the start to the end of the year in 2019, with the same stock and the same random numbers:
+
+```{r}
+shift <- season_design(4, share = c(0.6, 0.3, 0.05, 0.05),
+                       shift = list(from = 2019, share = c(0.05, 0.05, 0.3, 0.6)))
+sp_fast <- load_species("siganus_sutor")                        # fast growth: seasons matter most
+om_fast <- build_om(sp_fast, fy, nsim = 5)
+d_shift <- sample_data(om_fast, oem_settings(fy, tail = 12, lfd_ess_age = 200, lfd_ess_len = 1000,   # large samples,
+                                             seasons = shift, survey = NULL), iters = 1:5, seed = 1)     # to isolate the effect
+```
+
+```{r}
+#| fig-height: 5
+plot_seasons(d_shift, source = c("gillnet", "linefish"))
+```
+
+```{r}
+mean_len <- function(weight) {
+  l <- lfd_annual(d_shift$lfd, weight = weight)
+  a <- aggregate(cbind(nl = n * len_mm / 10, n) ~ source + iter + period, transform(l,
+         period = ifelse(year < 2019, "before", "after")), sum)
+  m <- tapply(a$nl / a$n, list(a$source, a$period), mean)
+  m[, "after"] - m[, "before"]
+}
+round(rbind(pooled = mean_len("none"), equal_weights = mean_len("equal")), 1)     # change in mean length, cm
+```
+
+The pooled mean length (solid) rises in the year the sampling moved. Read as a stock signal, it would mean falling
+mortality. Giving each season the same weight (dashed), `lfd_annual(weight = "equal")`, removes most of the change, but
+it cannot recover a season that was never sampled.
+
+## Length-based indicators
+
+`length_indicators()` computes the usual indicators from the samples, by year and source:
+
+```{r}
+li <- length_indicators(dat, "Lethrinus mahsena", iter = 1:5)
+names(li)
+```
+
+```{r}
+#| fig-height: 5
+plot_length_indicators(li, source = "linefish")
+```
+
+Here Z from mean length lies below the true Z (dashed) in most years. The formula assumes equilibrium and a gear that
+keeps every fish above the first capture length; neither holds exactly. With a simulated stock you can measure how much
+that matters before using an indicator on real data.
+
+::: {.callout-tip}
+## Check
+Do modes move to the right by about a year's growth per year, and do they appear in every gear that can catch them? If
+not, they are sampling noise. Is there a step in the year the sampling design changed?
+:::

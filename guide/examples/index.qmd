@@ -1,0 +1,18 @@
+---
+title: "Worked examples"
+subtitle: "From the specification to the exported data, in one script each"
+---
+
+| Example | What it shows |
+|---|---|
+| [Reef emperor: a test data set](emperor.qmd) | a shipped species and fishery; growth morphs; one dataset for an integrated assessment (the data-moderate case of the FLacc guide) |
+| [A grouper fishery from scratch](grouper.qmd) | your own species and fleets; tuning to a target status; checking whether the data carry the signal |
+
+Both follow the same order, and so can your own:
+
+1. **Purpose.** What should the data show, and to whom?
+2. **Fishery** and **species**: specify, plot, check.
+3. **Operating model**: build, look at the truth, tune, and build again.
+4. **Sampling**: years, sample sizes, errors.
+5. **Look at the data** as if you did not know the truth, then compare.
+6. **Export**, with the answer key apart.

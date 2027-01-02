@@ -1,3 +1,11 @@
+# FLOSS 0.7.0
+
+* The Shiny app moved to its own package, [FLOSSApp](https://github.com/Henning-Winker/FLOSSApp): start it with
+  `FLOSSApp::run_app()`. `FLOSS::run_app()` and `inst/app` are removed, and shiny, shinydashboard and commonmark are no
+  longer suggested. The simulator is unchanged: same operating models, samples and exports as 0.6.2.
+* New [user guide](https://henning-winker.github.io/FLOSS/guide/) on building operating models and generating
+  observation data, with plots for every step, in the format of the FLacc user guide (Quarto sources in `guide/`).
+
 # FLOSS 0.6.2
 
 * With growth morphs (`gtg`), catch at age by fleet (`catch_fleet()`, the FLStock `catch.n`), the ages of the length

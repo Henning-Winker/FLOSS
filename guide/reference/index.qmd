@@ -1,0 +1,32 @@
+---
+title: "Reference"
+---
+
+| Task | Functions |
+|---|---|
+| Fishery | `fishery()`, `effort_trend()`, `trend_values()`, `reef_fishery()`, `one_gear_fishery()`, `load_fishery()`, `effort_sim()`, `plot_effort()` |
+| Species | `species()`, `selectivity()`, `species_library()`, `load_species()`, `save_species()`, `delete_species()`, `one_gear_species()`, `amat_from_lm()`, `species_sel()`, `plot_eq_selectivity()` |
+| Specifications as files | `write_spec()`, `read_spec()` (YAML) |
+| Operating model | `build_om()`, `build_oms()`, `calibrate_msy()`, `catch_fleet()` |
+| Checking the operating model | `plot_om()`, `plot_fleets()`, `plot_eq()`, `plot_srr()`, `plot_ssb_vb()` |
+| Growth morphs | `gtg_settings()`, `gtg_brp()`, `gtg_lfq()`, `plot_gtg_growth()`, `plot_gtg_lenage()`, `plot_gtg_selectivity()`, `plot_gtg_spr()` |
+| Sexes | `lh_sex()`, `stock_sex()`, `om_sex()`, `refpts_sex()`, `lfd_sex()`, `bio_sex()`, `plot_om_sex()` ([article](https://henning-winker.github.io/FLOSS/articles/floss-06-sex-structured.html)) |
+| Treatments | `treatment()`, `run_treatment()`, `plot_treatment()` ([article](https://henning-winker.github.io/FLOSS/articles/floss-03-teaching.html)) |
+| Sampling settings | `oem_settings()`, `survey_settings()`, `season_design()`, `reef_oem()` |
+| Sampling | `sample_data()`, `simulate_fishery()` (operating models and data in one call), `planted_artefacts()` |
+| Looking at the data | `plot_availability()`, `plot_obs()`, `plot_lfd()`, `plot_seasons()`, `plot_bio()`, `plot_indicators()` |
+| Working with lengths and ages | `lfd_annual()`, `lfd_aggregate()`, `length_indicators()`, `plot_length_indicators()`, `alk_obs()`, `bio_alk()`, `caa_obs()`, `plot_caa()` |
+| Aggregation (teaching) | `catch_table()`, `effort_table()`, `nominal_cpue()`, `plot_aggregate()` |
+| Truth | `status_table()`, `plot_truth()`, `plot_kobe()`, `export_truth()` |
+| Export | `export_data()`, `read_dataset()`, `as_flr()`, `flicc_inputs()`, `write_flicc()` |
+
+Each function has a help page (`?build_om`) and an entry in the
+[function reference](https://henning-winker.github.io/FLOSS/reference/index.html). The equations are in the
+[methods appendix](https://henning-winker.github.io/FLOSS/articles/floss-05-methods.html).
+
+## References
+
+Kell, L. T., Mosqueira, I., Grosjean, P., et al. (2007). FLR: an open-source framework for the evaluation and
+development of management strategies. *ICES Journal of Marine Science* 64: 640-646.
+
+Haddon, M. (2021). *Using R for Modelling and Quantitative Methods in Fisheries*. Chapman & Hall/CRC.

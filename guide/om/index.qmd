@@ -1,0 +1,66 @@
+---
+title: "Building an operating model"
+subtitle: "The elements of an operating model, how they fit together, and where each choice goes"
+---
+
+```{r}
+#| message: false
+library(FLOSS)
+library(ggplot2)
+```
+
+A FLOSS operating model is built from two specifications and one call:
+
+| Element | Function | Holds |
+|---|---|---|
+| Fishery | `fishery()` ([page](fishery.qmd)) | fleets, years, effort trend by fleet, effort noise, effort creep, seed |
+| Species | `species()` ([page](species.qmd)) | life history, target MSY, selectivity and relative catchability by fleet |
+| Operating model | `build_om()`, `build_oms()` ([page](build.qmd)) | the true stock: numbers, F and catch by year, age, fleet and iteration, with its reference points |
+
+The rule for where a choice goes: if it is the same for all species it belongs to the **fishery**; if it describes one
+species, or how a fleet meets that species, to the **species**; if it is about the simulation itself (number of
+iterations, autocorrelated recruitment, growth morphs) it is an **argument of `build_om()`**. How the stock is *observed*
+is not part of the operating model at all: that is the [observation model](../data/index.qmd).
+
+## The model
+
+One equation links the elements. The apical fishing mortality of species $s$ by fleet $f$ in year $y$ is
+
+$$
+F_{s,f,y} = q_{s,f}\; F_{MSY,s}\; \eta_{f,y}\; E_{f,y}
+$$
+
+with relative catchability $q$ (from the species), efficiency $\eta$ and nominal effort $E$ (from the fishery). A fleet
+with $q = 1$ and effort 1 alone fishes the species at about $F_{MSY}$. Then:
+
+- **Calibration.** The equilibrium model is scaled so that its MSY equals the species' target MSY.
+- **Fishing.** F at age is apical F times the fleet's selectivity at age, summed over fleets.
+- **Projection.** The stock starts near its unfished state and is projected with Beverton-Holt recruitment and lognormal
+  deviations.
+- **Reference points** are those of the fleet mix that actually fished the stock.
+
+## From specifications to stocks
+
+The reef fishery that ships with FLOSS, with its four species:
+
+```{r}
+fy <- load_fishery("reef_3fleets")
+species_library()[, c("id", "common_name", "msy")]
+oms <- build_oms(species_library()$id, fy, nsim = 50)
+```
+
+```{r}
+#| fig-height: 6
+plot_om(oms)
+```
+
+All four species met the same effort, but not with the same result. F peaks in the late 1990s where the linefish
+dominate (emperor, snapper) and much less for the rabbitfish, which the linefish hardly catch: each fleet fishes each
+species with its own catchability and selectivity. `status_table()` summarises the last year:
+
+```{r}
+status_table(oms, summary = TRUE)
+```
+
+The next pages go through the [fishery](fishery.qmd), the [species](species.qmd), [building and checking](build.qmd) an
+operating model, and [growth morphs](morphs.qmd) for length-based work.

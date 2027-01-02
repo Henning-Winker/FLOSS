@@ -1,7 +1,7 @@
 Package: FLOSS
 Type: Package
 Title: FL Operating Model and Sampling Simulator
-Version: 0.6.2
+Version: 0.7.0
 Authors@R: c(
     person("Henning", "Winker", email = "henning.winker@gmail.com",
            role = c("aut", "cre")))
@@ -32,9 +32,6 @@ Suggests:
     knitr,
     rmarkdown,
     writexl,
-    shiny,
-    shinydashboard,
-    commonmark,
     FLicc,
     LBSPR
 Additional_repositories: https://flr.r-universe.dev
